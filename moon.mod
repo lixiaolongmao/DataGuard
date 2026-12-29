@@ -4,7 +4,7 @@ preferred_target = "native"
 supported_targets = "native"
 license = "Apache-2.0"
 readme = "README.md"
-repository = "https://github.com/YOUR_GITHUB_ID/dataguard"
+repository = "https://github.com/lixiaolongmao/DataGuard"
 keywords = ["data-quality", "json", "jsonl", "validation", "cli"]
 description = "A lightweight MoonBit data quality validator for JSON and JSONL."
 import {

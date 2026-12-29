@@ -1,32 +1,67 @@
-# Architecture
+# 项目架构
 
-DataGuard v0.1.0 has two layers:
+DataGuard v0.1.0 采用“可复用校验核心 + 轻量命令行入口”的组织方式。
 
-1. **Core package (`dataguard`)** — parses JSON text, validates records against declarative rules, detects duplicate keys, and renders reports. The core does not perform filesystem IO, which keeps it deterministic and straightforward to test.
-2. **CLI (`cmd/main`)** — reads arguments and files, calls the core, and prints JSON or Markdown output. Filesystem access is isolated behind MoonBit's async filesystem package.
+## 核心组成
 
-## Validation flow
+1. **核心包（`dataguard`）**：负责解析 JSON 文本、根据声明式规则校验记录、检测重复键并生成报告。校验和报告构建过程不执行文件系统 I/O。
+2. **命令行入口（`cmd/main`）**：负责解析命令行参数、读取数据文件和规则文件、调用核心 API，并将选定格式的报告输出到标准输出或指定文件。文件系统操作使用 MoonBit async 文件系统包。
+
+## 数据处理流程
 
 ```text
-JSON / JSONL text
-       |
-       v
- parse_records() ------> Array[Json]
-                              |
-Schema JSON -----------------+
-                              v
-                         validate()
-                              |
-                              v
-                           Report
-                         /        \
-                    JSON output  Markdown output
+输入文件（JSON 数组 / 对象 / JSONL）       规则文件（JSON）
+                  |                                  |
+                  v                                  v
+          parse_records()                         parse_json()
+                  |                                  |
+                  +------------------+---------------+
+                                     v
+                                  validate()
+                                     |
+                                     v
+                                   Report
+                                  /      \
+                                 v        v
+                           to_json()  markdown_report()
+                                 \        /
+                                  v      v
+                          标准输出或 --output 文件
 ```
 
-## Rule evaluation
+## 输入解析
 
-Each record is checked against `fields`. Each field rule is optional except `required`; configured constraints are evaluated independently so one value can produce multiple actionable issues. Duplicate detection is applied after field validation using the JSON string representation of the configured `unique_by` value.
+- 去除首尾空白后，以字符 `[` 开头的文档会作为 JSON 数组解析。
+- 不以 `[` 开头且包含换行符的文档会按 JSONL 处理；空行会被忽略，每个非空行单独解析为一个 JSON 值。
+- 其他输入会作为单个 JSON 值解析，并包装为一条记录。
 
-## Error model
+为保证 JSONL 输入行为明确，每一行都必须包含一个完整的 JSON 值。多行格式化对象应使用 JSON 数组文档，而不是拆分成多行 JSONL。
 
-Every issue contains a 1-based record row, a field path, a stable machine-readable code, and a human-readable message. The report keeps aggregate counts and all issue details.
+## 规则校验
+
+规则文件中的 `fields` 对象将字段名映射到可选约束：
+
+- `required`：为 `true` 时，字段缺失会产生问题。
+- `type`：检查 JSON 类型。特殊类型 `integer` 接受没有小数部分的数值。
+- `min` 和 `max`：限制数值范围。
+- `min_length` 和 `max_length`：限制字符串长度。
+- `enum`：检查字段值是否属于配置的 JSON 值集合。
+
+各项已配置约束会独立执行，因此同一个值可能产生多条问题明细。
+
+字段校验完成后，`unique_by` 会检查多条记录中指定字段的值是否重复。重复值会将后出现的记录标记为重复，首次出现的记录保留。存在字段问题或重复问题的记录都会计入无效记录。
+
+## 报告模型
+
+每条问题明细包含：
+
+- `row`：从 1 开始计数的记录序号。
+- `field`：字段名；如果记录不是 JSON 对象，则使用 `$`。
+- `code`：机器可读的问题代码。
+- `message`：面向用户的说明信息。
+
+报告汇总记录总数、有效记录数、无效记录数和重复记录数。通过率按有效记录数 / 总记录数 × 100 计算；空输入的通过率按 100% 处理。
+
+## 当前实现边界
+
+当前实现会将完整输入文件读入内存，尚未提供流式校验、CSV 支持、嵌套字段路径、正则表达式约束、可配置 null 处理方式，也尚未定义面向 CI 的退出码约定。
