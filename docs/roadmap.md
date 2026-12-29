@@ -1,36 +1,36 @@
-# Roadmap
+# 开发路线图
 
-This roadmap separates features present in the current v0.1.0 implementation from possible follow-up work. Planned items are not current capabilities.
+本路线图区分 v0.1.0 当前已经实现的功能和未来可能推进的工作。标记为“计划中”的内容不代表当前版本已经支持。
 
-## v0.1.0 — MVP (implemented)
+## v0.1.0 — 最小可用版本（已实现）
 
-- [x] Parse JSON arrays, single JSON objects, and line-delimited JSON records
-- [x] Required-field and primitive-type validation
-- [x] Numeric minimum / maximum constraints
-- [x] String minimum / maximum length constraints
-- [x] Enum validation
-- [x] Duplicate-key detection with `unique_by`
-- [x] JSON and Markdown report rendering
-- [x] CLI report output to stdout or a file with `--output`
-- [x] Help and version options
-- [x] Unit tests and sample data
+- [x] 解析 JSON 数组、单个 JSON 对象和逐行 JSONL 记录
+- [x] 必填字段和基本类型校验
+- [x] 数值最小值 / 最大值约束
+- [x] 字符串最小长度 / 最大长度约束
+- [x] 枚举值校验
+- [x] 使用 `unique_by` 检测重复键
+- [x] 生成 JSON 和 Markdown 格式报告
+- [x] CLI 支持将报告输出到标准输出或通过 `--output` 写入文件
+- [x] 提供帮助和版本选项
+- [x] 提供单元测试和示例数据
 
-## v0.2.0 — Better diagnostics and integration (planned)
+## v0.2.0 — 改进诊断与集成能力（计划中）
 
-- [ ] More precise JSONL parse diagnostics, including source line context
-- [ ] Nested field paths (for example, `profile.email`)
-- [ ] Configurable handling of explicit `null` values
-- [ ] A documented process exit-code contract for CI pipelines
-- [ ] More test coverage for malformed input and boundary cases
+- [ ] 改进 JSONL 解析错误诊断，提供更明确的源文件行号信息
+- [ ] 支持嵌套字段路径，例如 `profile.email`
+- [ ] 支持配置显式 `null` 值的处理方式
+- [ ] 定义并文档化适用于 CI 流水线的进程退出码约定
+- [ ] 增加错误输入和边界条件相关测试
 
-## v0.3.0 — Input scale and extensibility (planned)
+## v0.3.0 — 输入规模与扩展能力（计划中）
 
-- [ ] Streaming JSONL validation to reduce peak memory use
-- [ ] CSV input support
-- [ ] Regex / pattern constraints
-- [ ] Custom rule extension interface
-- [ ] Benchmarks for larger datasets
+- [ ] 支持流式 JSONL 校验，降低峰值内存占用
+- [ ] 支持 CSV 输入
+- [ ] 支持正则表达式 / pattern 约束
+- [ ] 提供自定义规则扩展接口
+- [ ] 增加面向较大数据集的性能基准测试
 
-## Scope notes
+## 当前范围说明
 
-The current CLI reads complete input files into memory. JSONL parsing is line-oriented, and each non-empty line must contain one complete JSON value. The current CLI does not yet promise CI-friendly exit codes.
+当前 CLI 会将完整输入文件读入内存。JSONL 采用逐行解析方式，每个非空行必须是一个完整 JSON 值。当前 CLI 尚未承诺提供适用于 CI 门禁的退出码行为。
