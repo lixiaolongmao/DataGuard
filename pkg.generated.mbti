@@ -12,7 +12,11 @@ pub fn parse_json(String) -> @json.Json raise
 
 pub fn parse_records(String) -> Array[@json.Json] raise
 
+pub fn parse_records_with_line_numbers(String) -> Array[(@json.Json, Int32)] raise
+
 pub fn validate(Array[@json.Json], @json.Json) -> Report raise SchemaError
+
+pub fn validate_with_line_numbers(Array[(@json.Json, Int32)], @json.Json) -> Report raise SchemaError
 
 // Errors
 pub suberror SchemaError {

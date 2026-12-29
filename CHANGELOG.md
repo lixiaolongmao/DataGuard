@@ -8,6 +8,9 @@
 - CLI 参数错误和数据校验失败信息输出到标准错误流，报告内容仍输出到标准输出或指定文件。
 - CLI 文件读取、JSON/JSONL 解析和报告文件写入失败统一返回退出码 `3`。
 - 核心库新增严格 Schema 结构校验；无效 Schema 通过 `SchemaError` 明确报告，CLI 返回退出码 `2`。
+- JSON/JSONL 输入支持忽略文件开头的 UTF-8 BOM。
+- JSONL 校验问题使用原文件物理行号，空行不再导致行号偏移。
+- `min_length` / `max_length` 按 Unicode 码点计数；保留原解析与校验 API，并新增带源行号的 API。
 
 ## [0.1.0] - 初始版本
 

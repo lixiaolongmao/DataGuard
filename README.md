@@ -6,7 +6,8 @@ DataGuard 使用简洁的声明式规则文件，对 JSON 和 JSONL 数据记录
 
 ## 功能特性
 
-- 支持 JSON 数组、单个 JSON 对象，以及逐行存储的 JSONL 数据（每行一个完整 JSON 值）。
+- 支持 JSON 数组、单个 JSON 对象，以及逐行存储的 JSONL 数据（每行一个完整 JSON 值）；JSONL 问题行号对应原文件物理行号。
+- 自动忽略 JSON/JSONL 文件开头的 UTF-8 BOM。
 - 支持必填字段和基本类型校验：`string`、`number`、`integer`、`boolean`、`array`、`object`、`null`。
 - 支持数值范围约束：`min` / `max`。
 - 支持字符串长度约束：`min_length` / `max_length`。
@@ -111,7 +112,7 @@ moon run cmd/main -- check <data-file> <schema-file> [json|markdown] [--output <
 | `required` | 可选布尔值；设置为 `true` 时，字段缺失会产生校验问题。 |
 | `type` | 可选类型：`string`、`number`、`integer`、`boolean`、`array`、`object` 或 `null`。 |
 | `min`、`max` | 可选数值约束，仅适用于 `number` 或 `integer` 字段，边界值包含在允许范围内。 |
-| `min_length`、`max_length` | 可选非负整数长度约束，仅适用于 `string` 字段。 |
+| `min_length`、`max_length` | 可选非负整数长度约束，仅适用于 `string` 字段；长度按 Unicode 码点计数，不按 UTF-16 代码单元或用户感知字素簇计数。 |
 | `enum` | 可选 JSON 值数组；允许混合 JSON 类型。 |
 | `unique_by` | 可选非空字符串，必须引用 `fields` 中已声明的字段。 |
 
@@ -125,7 +126,7 @@ moon run cmd/main -- check <data-file> <schema-file> [json|markdown] [--output <
 
 ## 报告字段
 
-JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 `issues`。每条问题明细包含从 1 开始计数的记录行号、字段名、机器可读错误码和说明信息。
+JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 `issues`。每条问题明细包含从 1 开始计数的行号（JSONL 使用原文件物理行号，JSON 数组使用记录序号）、字段名、机器可读错误码和说明信息。
 
 - `valid`：没有字段校验问题、也没有重复键问题的记录数。
 - `invalid`：记录总数减去有效记录数。
