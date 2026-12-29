@@ -53,6 +53,31 @@ fn trim_text(source : String) -> String {
   source[start:end].to_owned()
 }
 
+fn strip_utf8_bom(source : String) -> String {
+  if source.length() > 0 && source[0] == 0xFEFF {
+    source[1:].to_owned()
+  } else {
+    source
+  }
+}
+
+fn string_code_point_length(source : String) -> Int {
+  let mut count = 0
+  let mut index = 0
+  while index < source.length() {
+    let current = source[index]
+    if current >= 0xD800 && current <= 0xDBFF && index + 1 < source.length() {
+      let next = source[index + 1]
+      if next >= 0xDC00 && next <= 0xDFFF {
+        index += 1
+      }
+    }
+    count += 1
+    index += 1
+  }
+  count
+}
+
 fn has_prefix(source : String, prefix : String) -> Bool {
   if prefix.length() > source.length() { return false }
   for i = 0; i < prefix.length(); i = i + 1 {
@@ -305,14 +330,15 @@ fn validate_record(record : Json, schema : Json, row : Int, issues : Array[Issue
             }
             match actual {
               String(text) => {
+                let length = string_code_point_length(text).to_double()
                 match number_value(object_get(rule, "min_length")) {
-                  Some(minimum) => if text.length().to_double() < minimum {
+                  Some(minimum) => if length < minimum {
                     add_issue(issues, row, field, "min_length", "String is shorter than the minimum length.")
                   }
                   None => ()
                 }
                 match number_value(object_get(rule, "max_length")) {
-                  Some(maximum) => if text.length().to_double() > maximum {
+                  Some(maximum) => if length > maximum {
                     add_issue(issues, row, field, "max_length", "String exceeds the maximum length.")
                   }
                   None => ()
@@ -337,15 +363,17 @@ fn validate_record(record : Json, schema : Json, row : Int, issues : Array[Issue
 
 ///| Validate records against a strictly validated schema.
 ///| Schema format: {"fields":{"name":{"type":"string","required":true}},"unique_by":"id"}
-pub fn validate(records : Array[Json], schema : Json) -> Report raise SchemaError {
+fn validate_rows(records : Array[(Json, Int)], schema : Json) -> Report raise SchemaError {
   validate_schema(schema)
   let issues : Array[Issue] = []
   let seen : Array[String] = []
   let mut duplicate_rows = 0
   let mut valid_count = 0
   let unique_field = string_value(object_get(schema, "unique_by"))
-  for i, record in records {
-    let row_valid = validate_record(record, schema, i + 1, issues)
+  for entry in records {
+    let record = entry.0
+    let row = entry.1
+    let row_valid = validate_record(record, schema, row, issues)
     let duplicate = match unique_field {
       Some(field) => match object_get(record, field) {
         Some(value) => {
@@ -358,7 +386,7 @@ pub fn validate(records : Array[Json], schema : Json) -> Report raise SchemaErro
     }
     if duplicate {
       match unique_field {
-        Some(field) => add_issue(issues, i + 1, field, "duplicate", "Duplicate value for unique field.")
+        Some(field) => add_issue(issues, row, field, "duplicate", "Duplicate value for unique field.")
         None => ()
       }
     }
@@ -369,32 +397,59 @@ pub fn validate(records : Array[Json], schema : Json) -> Report raise SchemaErro
   { total: records.length(), valid: valid_count, invalid: invalid_count, duplicate: duplicate_rows, issues }
 }
 
-///| Parse one JSON document. Exposed separately for consumers embedding DataGuard.
-pub fn parse_json(source : String) -> Json raise {
-  @json.parse(source)
+///| Validate records with their original one-based source line numbers.
+pub fn validate_with_line_numbers(records : Array[(Json, Int)], schema : Json) -> Report raise SchemaError {
+  validate_rows(records, schema)
 }
 
-///| Parse JSON array or newline-delimited JSON records.
-pub fn parse_records(source : String) -> Array[Json] raise {
-  let trimmed = trim_text(source)
+///| Validate records against a strictly validated schema.
+///| Schema format: {"fields":{"name":{"type":"string","required":true}},"unique_by":"id"}
+pub fn validate(records : Array[Json], schema : Json) -> Report raise SchemaError {
+  let rows : Array[(Json, Int)] = []
+  for i, record in records {
+    rows.push((record, i + 1))
+  }
+  validate_rows(rows, schema)
+}
+
+///| Parse one JSON document. A leading UTF-8 BOM is ignored.
+pub fn parse_json(source : String) -> Json raise {
+  @json.parse(strip_utf8_bom(source))
+}
+
+///| Parse JSON arrays, objects, or JSONL while retaining source line numbers.
+pub fn parse_records_with_line_numbers(source : String) -> Array[(Json, Int)] raise {
+  let normalized = strip_utf8_bom(source)
+  let trimmed = trim_text(normalized)
   if trimmed == "" { return [] }
   if has_prefix(trimmed, "[") {
     match @json.parse(trimmed) {
-      Array(items) => items
+      Array(items) => {
+        let records : Array[(Json, Int)] = []
+        for i, item in items {
+          records.push((item, i + 1))
+        }
+        records
+      }
       _ => fail("JSON input must be an array of objects.")
     }
-  } else if has_newline(trimmed) {
-    let records : Array[Json] = []
-    for line in split_lines(trimmed) {
+  } else if has_newline(normalized) {
+    let records : Array[(Json, Int)] = []
+    for line_index, line in split_lines(normalized) {
       let item = trim_text(line)
       if item != "" {
-        records.push(@json.parse(item))
+        records.push((@json.parse(item), line_index + 1))
       }
     }
     records
   } else {
-    [@json.parse(trimmed)]
+    [(@json.parse(trimmed), 1)]
   }
+}
+
+///| Parse JSON array or newline-delimited JSON records.
+pub fn parse_records(source : String) -> Array[Json] raise {
+  parse_records_with_line_numbers(source).map(entry => entry.0)
 }
 
 ///| Render a concise Markdown report.
