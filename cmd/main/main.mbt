@@ -46,9 +46,9 @@ async fn main {
   }
 
   if args[1] != "check" {
-    println("Error: unknown command '" + args[1] + "'.")
-    println("Run 'moon run cmd/main -- --help' for usage.")
-    return
+    @stdio.stderr.text.write("Error: unknown command '" + args[1] + "'.\n")
+    @stdio.stderr.text.write("Run 'moon run cmd/main -- --help' for usage.\n")
+    @env.exit(2)
   }
 
   if args.length() >= 3 && (args[2] == "--help" || args[2] == "-h") {
@@ -57,9 +57,9 @@ async fn main {
   }
 
   if args.length() < 4 {
-    println("Error: missing input file or schema file.")
-    println("Usage: moon run cmd/main -- check <data-file> <schema-file> [format] [--output <report-file>]")
-    return
+    @stdio.stderr.text.write("Error: missing input file or schema file.\n")
+    @stdio.stderr.text.write("Usage: moon run cmd/main -- check <data-file> <schema-file> [format] [--output <report-file>]\n")
+    @env.exit(2)
   }
 
   let input_path = args[2]
@@ -77,14 +77,14 @@ async fn main {
         output_path = args[i + 1]
         i = i + 1
       } else {
-        println("Error: --output requires a file path.")
-        return
+        @stdio.stderr.text.write("Error: --output requires a file path.\n")
+        @env.exit(2)
       }
     } else {
-      println("Error: unknown option or format '" + args[i] + "'.")
-      println("Supported formats: json, markdown")
-      println("Run 'moon run cmd/main -- --help' for usage.")
-      return
+      @stdio.stderr.text.write("Error: unknown option or format '" + args[i] + "'.\n")
+      @stdio.stderr.text.write("Supported formats: json, markdown\n")
+      @stdio.stderr.text.write("Run 'moon run cmd/main -- --help' for usage.\n")
+      @env.exit(2)
     }
     i = i + 1
   }
@@ -110,6 +110,7 @@ async fn main {
   }
 
   if report.invalid > 0 {
-    println("DataGuard: validation completed with " + report.invalid.to_string() + " invalid record(s).")
+    @stdio.stderr.text.write("DataGuard: validation completed with " + report.invalid.to_string() + " invalid record(s).\n")
+    @env.exit(1)
   }
 }
