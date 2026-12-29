@@ -1,28 +1,29 @@
 # DataGuard
 
-**A lightweight data quality validator written in MoonBit.**
+**使用 MoonBit 编写的轻量级数据质量校验工具。**
 
-DataGuard checks JSON and JSONL records against a small, declarative rule file. It is designed as a local-first developer tool with a reusable validation core and a command-line interface.
+DataGuard 使用简洁的声明式规则文件，对 JSON 和 JSONL 数据记录进行校验。项目面向本地开发场景，提供可复用的校验核心库和命令行工具。
 
-## Features
+## 功能特性
 
-- Accept a JSON array, a single JSON object, or line-delimited JSON (one JSON value per line).
-- Validate required fields and primitive types: `string`, `number`, `integer`, `boolean`, `array`, and `object`.
-- Check numeric `min` / `max` and string `min_length` / `max_length`.
-- Restrict values with `enum`.
-- Detect duplicate values with the record-level `unique_by` rule.
-- Generate JSON or Markdown reports, either on stdout or in a file.
-- Keep the reusable validation logic separate from CLI file I/O.
+- 支持 JSON 数组、单个 JSON 对象，以及逐行存储的 JSONL 数据（每行一个完整 JSON 值）。
+- 支持必填字段和基本类型校验：`string`、`number`、`integer`、`boolean`、`array`、`object`。
+- 支持数值范围约束：`min` / `max`。
+- 支持字符串长度约束：`min_length` / `max_length`。
+- 支持通过 `enum` 限定字段可选值。
+- 支持通过记录级规则 `unique_by` 检测重复值。
+- 支持生成 JSON 或 Markdown 格式报告，可输出到终端或文件。
+- 将可复用的校验逻辑与 CLI 文件读写操作分离。
 
-## Requirements
+## 环境要求
 
-- MoonBit toolchain.
-- Native build tools supported by the MoonBit native backend.
-- Network access may be needed on first dependency resolution.
+- 已安装 MoonBit 工具链。
+- 已安装 MoonBit native 后端所需的本机构建工具。
+- 首次解析依赖时可能需要网络连接。
 
-## Build and test
+## 构建与测试
 
-Run these commands from the repository root:
+在仓库根目录执行：
 
 ```bash
 moon check
@@ -30,45 +31,45 @@ moon test
 moon build --target native
 ```
 
-## Quick start
+## 快速开始
 
-Validate the included JSONL example and print a JSON report:
+校验示例 JSONL 文件，并在终端输出 JSON 报告：
 
 ```bash
 moon run cmd/main -- check examples/users.jsonl examples/schema.json
 ```
 
-Print a Markdown report:
+输出 Markdown 报告：
 
 ```bash
 moon run cmd/main -- check examples/users.jsonl examples/schema.json markdown
 ```
 
-Write a report to a file:
+将报告保存到文件：
 
 ```bash
 moon run cmd/main -- check examples/users.jsonl examples/schema.json markdown --output report.md
 moon run cmd/main -- check examples/users.jsonl examples/schema.json json --output report.json
 ```
 
-See all options:
+查看命令帮助和版本：
 
 ```bash
 moon run cmd/main -- --help
 moon run cmd/main -- --version
 ```
 
-The CLI usage is:
+CLI 命令格式：
 
 ```text
 moon run cmd/main -- check <data-file> <schema-file> [json|markdown] [--output <report-file>]
 ```
 
-The report format defaults to `json`. The optional format argument can be `json` or `markdown`.
+报告格式默认为 `json`。可选格式参数为 `json` 或 `markdown`。
 
-## Rule file
+## 规则文件
 
-A schema is a JSON object with a `fields` object and optional record-level `unique_by` setting:
+规则文件是一个 JSON 对象，包含 `fields` 字段规则对象，以及可选的记录级 `unique_by` 配置：
 
 ```json
 {
@@ -92,29 +93,29 @@ A schema is a JSON object with a `fields` object and optional record-level `uniq
 }
 ```
 
-| Rule | Meaning |
+| 规则 | 说明 |
 |---|---|
-| `required` | Report a missing field when set to `true`. |
-| `type` | Expected JSON type: `string`, `number`, `integer`, `boolean`, `array`, or `object`. |
-| `min`, `max` | Inclusive numeric bounds. |
-| `min_length`, `max_length` | String length bounds. |
-| `enum` | Array of allowed JSON values. |
-| `unique_by` | Field whose value must be unique across records. |
+| `required` | 设置为 `true` 时，字段缺失会产生校验问题。 |
+| `type` | 期望的 JSON 类型：`string`、`number`、`integer`、`boolean`、`array` 或 `object`。 |
+| `min`、`max` | 数值的最小值和最大值，边界值包含在允许范围内。 |
+| `min_length`、`max_length` | 字符串长度的最小值和最大值。 |
+| `enum` | 允许出现的 JSON 值组成的数组。 |
+| `unique_by` | 指定一个字段，要求其值在多条记录之间保持唯一。 |
 
-Rules are optional unless configured. Multiple applicable constraints can produce multiple issues for one field.
+未配置的规则不会自动生效。同一个字段可以配置多项约束；当多个约束同时不满足时，可能产生多条问题记录。
 
-## Report fields
+## 报告字段
 
-The JSON report contains `total`, `valid`, `invalid`, `duplicate`, `pass_rate`, and an `issues` array. Each issue includes a 1-based record row, field, machine-readable code, and message.
+JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 `issues`。每条问题明细包含从 1 开始计数的记录行号、字段名、机器可读错误码和说明信息。
 
-- `valid`: records with no field issues and no duplicate-key issue.
-- `invalid`: total records minus valid records.
-- `duplicate`: duplicate records after the first occurrence of a key; this is a subset of invalid records.
-- `pass_rate`: valid / total × 100. An empty input is reported as 100%.
+- `valid`：没有字段校验问题、也没有重复键问题的记录数。
+- `invalid`：记录总数减去有效记录数。
+- `duplicate`：除首次出现外，被判定为重复的记录数；该数值属于无效记录数的一部分。
+- `pass_rate`：有效记录数 / 总记录数 × 100。空输入的通过率按 100% 计算。
 
-## Library API
+## MoonBit 核心 API
 
-The core exposes functions and types for embedding DataGuard in another MoonBit program:
+核心库提供以下函数和类型，便于在其他 MoonBit 程序中集成：
 
 - `parse_json(source)`
 - `parse_records(source)`
@@ -122,24 +123,24 @@ The core exposes functions and types for embedding DataGuard in another MoonBit 
 - `Report::to_json()`
 - `markdown_report(report)`
 
-The core validation functions do not perform file I/O. The CLI handles reading input and writing reports.
+核心校验函数不执行文件读写。输入文件读取和报告写入由 CLI 负责。
 
-## Current scope and limitations
+## 当前版本范围与限制
 
-- Regular-expression / `pattern` validation is not implemented in v0.1.0.
-- JSONL is line-oriented: each non-empty line must contain one complete JSON value. Use a JSON array document for pretty-printed multi-line records.
-- Input files are read into memory; streaming validation is not implemented.
-- CSV input, nested field paths, configurable null handling, and custom rule extensions are not implemented.
-- The CLI currently reports validation results but does not define a CI-oriented non-zero exit-code contract.
+- v0.1.0 尚未实现正则表达式或 `pattern` 规则校验。
+- JSONL 按行解析：每个非空行必须是一个完整 JSON 值。多行格式化 JSON 对象应放入 JSON 数组文档中。
+- 当前会将输入文件整体读入内存，尚未实现流式校验。
+- 尚未实现 CSV 输入、嵌套字段路径、可配置的 null 处理方式和自定义规则扩展。
+- 当前 CLI 尚未定义面向 CI 流水线的非零退出码约定。
 
-## Project documentation
+## 项目文档
 
-- [Architecture](docs/architecture.md)
-- [Roadmap](docs/roadmap.md)
-- [Project proposal](docs/project-proposal.md)
-- [Changelog](CHANGELOG.md)
-- [Contributing](CONTRIBUTING.md)
+- [项目架构](docs/architecture.md)
+- [开发路线图](docs/roadmap.md)
+- [项目申报书](docs/project-proposal.md)
+- [更新日志](CHANGELOG.md)
+- [贡献指南](CONTRIBUTING.md)
 
-## License
+## 开源协议
 
-Apache-2.0. See [LICENSE](LICENSE).
+本项目采用 Apache-2.0 协议，详见 [LICENSE](LICENSE)。
