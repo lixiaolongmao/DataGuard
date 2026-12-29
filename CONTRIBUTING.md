@@ -1,12 +1,12 @@
-# Contributing
+# 贡献指南
 
-Thanks for considering a contribution to DataGuard!
+感谢你愿意为 DataGuard 做出贡献！
 
-## Development setup
+## 开发环境准备
 
-1. Install the MoonBit toolchain and the native build tools required by your platform.
-2. Clone the repository.
-3. From the repository root, run:
+1. 安装 MoonBit 工具链，以及当前平台所需的 native 后端构建工具。
+2. 克隆本仓库。
+3. 在仓库根目录执行以下命令：
 
 ```bash
 moon check
@@ -14,25 +14,25 @@ moon test
 moon build --target native
 ```
 
-## Making changes
+## 代码与文档修改建议
 
-- Keep the reusable validation core separate from CLI and filesystem concerns.
-- Add or update tests when changing validation behavior.
-- Keep rule names, issue codes, and report fields consistent with the existing public API.
-- Update the README or documentation when user-visible behavior changes.
-- Avoid claiming support for features that are not implemented.
+- 保持可复用的校验核心与 CLI、文件系统操作之间的职责分离。
+- 修改校验行为时，请同步添加或更新测试。
+- 确保规则名称、问题代码和报告字段与现有公开 API 保持一致。
+- 用户可见行为发生变化时，请同步更新 README 或相关文档。
+- 不要将尚未实现的功能描述为当前已支持的能力。
 
-## Pull requests
+## 提交 Pull Request
 
-Please include:
+提交 PR 时，请尽量说明：
 
-- A concise description of the problem and proposed change.
-- Tests or reproduction steps.
-- Any relevant documentation updates.
-- Notes about compatibility changes to rule syntax or report structure.
+- 要解决的问题以及拟采用的修改方案。
+- 对应的测试或问题复现步骤。
+- 相关文档更新。
+- 规则语法或报告结构是否存在兼容性变化。
 
-For larger changes, open an issue first so the scope can be discussed.
+如果计划进行较大范围的修改，建议先创建 Issue 讨论方案和范围。
 
-## License
+## 开源协议
 
-By contributing, you agree that your contributions are provided under the project's Apache-2.0 license.
+向本项目提交贡献即表示，你同意所提交的贡献遵循项目采用的 Apache-2.0 开源协议。
