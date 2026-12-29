@@ -89,11 +89,43 @@ async fn main {
     i = i + 1
   }
 
-  let input = @fs.read_file(input_path).text()
-  let schema_text = @fs.read_file(schema_path).text()
+  let input = try {
+    @fs.read_file(input_path).text()
+  } catch {
+    _ => {
+      @stdio.stderr.text.write("Error: failed to read data file '" + input_path + "'.\n")
+      @env.exit(3)
+      panic()
+    }
+  }
+  let schema_text = try {
+    @fs.read_file(schema_path).text()
+  } catch {
+    _ => {
+      @stdio.stderr.text.write("Error: failed to read schema file '" + schema_path + "'.\n")
+      @env.exit(3)
+      panic()
+    }
+  }
 
-  let records = @app.parse_records(input)
-  let schema = @app.parse_json(schema_text)
+  let records = try {
+    @app.parse_records(input)
+  } catch {
+    _ => {
+      @stdio.stderr.text.write("Error: failed to parse data file '" + input_path + "'.\n")
+      @env.exit(3)
+      panic()
+    }
+  }
+  let schema = try {
+    @app.parse_json(schema_text)
+  } catch {
+    _ => {
+      @stdio.stderr.text.write("Error: failed to parse schema JSON file '" + schema_path + "'.\n")
+      @env.exit(3)
+      panic()
+    }
+  }
   let report = try {
     @app.validate(records, schema)
   } catch {
@@ -111,7 +143,15 @@ async fn main {
   }
 
   if output_path != "" {
-    @fs.write_file(output_path, output)
+    try {
+      @fs.write_file(output_path, output)
+    } catch {
+      _ => {
+        @stdio.stderr.text.write("Error: failed to write report file '" + output_path + "'.\n")
+        @env.exit(3)
+        panic()
+      }
+    }
     println("Report written to: " + output_path)
   } else {
     println(output)
