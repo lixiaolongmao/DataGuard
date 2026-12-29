@@ -125,7 +125,7 @@ moon run cmd/main -- check <data-file> <schema-file> [json|markdown] [--output <
 
 ## 报告字段
 
-JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 `issues`。每条问题明细包含从 1 开始计数的记录行号、字段名、机器可读错误码和说明信息。
+JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 `issues`。每条问题明细包含从 1 开始计数的行号（JSONL 使用原文件物理行号，JSON 数组使用记录序号）、字段名、机器可读错误码和说明信息。
 
 - `valid`：没有字段校验问题、也没有重复键问题的记录数。
 - `invalid`：记录总数减去有效记录数。
