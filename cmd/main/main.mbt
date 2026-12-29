@@ -94,7 +94,15 @@ async fn main {
 
   let records = @app.parse_records(input)
   let schema = @app.parse_json(schema_text)
-  let report = @app.validate(records, schema)
+  let report = try {
+    @app.validate(records, schema)
+  } catch {
+    @app.SchemaError::InvalidSchema(path, code, message) => {
+      @stdio.stderr.text.write("Error: invalid schema at " + path + " [" + code + "]: " + message + "\n")
+      @env.exit(2)
+      panic()
+    }
+  }
 
   let output = if format == "markdown" {
     @app.markdown_report(report)

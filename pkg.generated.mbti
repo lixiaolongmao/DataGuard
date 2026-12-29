@@ -12,9 +12,12 @@ pub fn parse_json(String) -> @json.Json raise
 
 pub fn parse_records(String) -> Array[@json.Json] raise
 
-pub fn validate(Array[@json.Json], @json.Json) -> Report
+pub fn validate(Array[@json.Json], @json.Json) -> Report raise SchemaError
 
 // Errors
+pub suberror SchemaError {
+  InvalidSchema(String, String, String)
+}
 
 // Types and methods
 #derive(@json.ToJson)
