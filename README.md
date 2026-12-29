@@ -6,7 +6,8 @@ DataGuard 使用简洁的声明式规则文件，对 JSON 和 JSONL 数据记录
 
 ## 功能特性
 
-- 支持 JSON 数组、单个 JSON 对象，以及逐行存储的 JSONL 数据（每行一个完整 JSON 值）；JSONL 问题行号对应原文件物理行号。\n- 自动忽略 JSON/JSONL 文件开头的 UTF-8 BOM。
+- 支持 JSON 数组、单个 JSON 对象，以及逐行存储的 JSONL 数据（每行一个完整 JSON 值）；JSONL 问题行号对应原文件物理行号。
+- 自动忽略 JSON/JSONL 文件开头的 UTF-8 BOM。
 - 支持必填字段和基本类型校验：`string`、`number`、`integer`、`boolean`、`array`、`object`、`null`。
 - 支持数值范围约束：`min` / `max`。
 - 支持字符串长度约束：`min_length` / `max_length`。
