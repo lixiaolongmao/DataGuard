@@ -7,13 +7,14 @@ DataGuard 使用简洁的声明式规则文件，对 JSON 和 JSONL 数据记录
 ## 功能特性
 
 - 支持 JSON 数组、单个 JSON 对象，以及逐行存储的 JSONL 数据（每行一个完整 JSON 值）。
-- 支持必填字段和基本类型校验：`string`、`number`、`integer`、`boolean`、`array`、`object`。
+- 支持必填字段和基本类型校验：`string`、`number`、`integer`、`boolean`、`array`、`object`、`null`。
 - 支持数值范围约束：`min` / `max`。
 - 支持字符串长度约束：`min_length` / `max_length`。
 - 支持通过 `enum` 限定字段可选值。
 - 支持通过记录级规则 `unique_by` 检测重复值。
+- 对 Schema 执行严格结构校验：缺失、类型错误、冲突规则和未知属性都会被拒绝。
 - 支持生成 JSON 或 Markdown 格式报告，可输出到终端或文件。
-- CLI 为自动化脚本提供明确的退出码：校验通过为 `0`，存在无效记录为 `1`，命令用法错误为 `2`。
+- CLI 为自动化脚本提供明确的退出码：校验通过为 `0`，存在无效记录为 `1`，命令用法错误或 Schema 错误为 `2`。
 - 将可复用的校验逻辑与 CLI 文件读写操作分离。
 
 ## 环境要求
@@ -74,13 +75,13 @@ moon run cmd/main -- check <data-file> <schema-file> [json|markdown] [--output <
 |---:|---|
 | `0` | 命令成功；数据全部通过校验，或成功显示帮助/版本信息。 |
 | `1` | 数据校验完成，但存在一条或多条无效记录。 |
-| `2` | 命令、参数或格式用法错误。 |
+| `2` | 命令、参数、格式用法错误或 Schema 无效。 |
 
-文件读取失败、JSON 解析失败等运行时错误会以非零状态结束；具体状态由 MoonBit 运行时错误处理决定。
+文件读取失败、JSON 解析失败等运行时错误仍由运行时错误处理机制负责；本阶段不将这些错误伪装成 Schema 错误。
 
 ## 规则文件
 
-规则文件是一个 JSON 对象，包含 `fields` 字段规则对象，以及可选的记录级 `unique_by` 配置：
+规则文件必须是 JSON 对象，包含 `fields` 字段规则对象，以及可选的记录级 `unique_by` 配置。以下是一个有效示例：
 
 ```json
 {
@@ -106,14 +107,20 @@ moon run cmd/main -- check <data-file> <schema-file> [json|markdown] [--output <
 
 | 规则 | 说明 |
 |---|---|
-| `required` | 设置为 `true` 时，字段缺失会产生校验问题。 |
-| `type` | 期望的 JSON 类型：`string`、`number`、`integer`、`boolean`、`array` 或 `object`。 |
-| `min`、`max` | 数值的最小值和最大值，边界值包含在允许范围内。 |
-| `min_length`、`max_length` | 字符串长度的最小值和最大值。 |
-| `enum` | 允许出现的 JSON 值组成的数组。 |
-| `unique_by` | 指定一个字段，要求其值在多条记录之间保持唯一。 |
+| `required` | 可选布尔值；设置为 `true` 时，字段缺失会产生校验问题。 |
+| `type` | 可选类型：`string`、`number`、`integer`、`boolean`、`array`、`object` 或 `null`。 |
+| `min`、`max` | 可选数值约束，仅适用于 `number` 或 `integer` 字段，边界值包含在允许范围内。 |
+| `min_length`、`max_length` | 可选非负整数长度约束，仅适用于 `string` 字段。 |
+| `enum` | 可选 JSON 值数组；允许混合 JSON 类型。 |
+| `unique_by` | 可选非空字符串，必须引用 `fields` 中已声明的字段。 |
 
-未配置的规则不会自动生效。同一个字段可以配置多项约束；当多个约束同时不满足时，可能产生多条问题记录。
+顶层只允许 `fields`、`unique_by`；字段规则只允许 `type`、`required`、`min`、`max`、`min_length`、`max_length`、`enum`。未知属性会导致 Schema 错误。数值和长度范围的最小值不得大于最大值。字段规则中的 `type` 可以省略；省略时不施加类型限制。空 `fields` 对象合法。
+
+同一个字段可以配置多项约束；当多个约束同时不满足时，可能产生多条问题记录。
+
+## Schema 错误
+
+核心 API `validate(records, schema)` 在 Schema 无效时抛出 `SchemaError::InvalidSchema(path, code, message)`，不会生成数据报告。每次抛出第一个 Schema 错误。CLI 将 Schema 错误写入标准错误流并返回退出码 `2`。
 
 ## 报告字段
 
@@ -126,11 +133,9 @@ JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 
 
 ## MoonBit 核心 API
 
-核心库提供以下函数和类型，便于在其他 MoonBit 程序中集成：
-
 - `parse_json(source)`
 - `parse_records(source)`
-- `validate(records, schema)`
+- `validate(records, schema)`（可能抛出 `SchemaError`）
 - `Report::to_json()`
 - `markdown_report(report)`
 
@@ -138,7 +143,7 @@ JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 
 
 ## 当前版本范围与限制
 
-- v0.1.0 尚未实现正则表达式或 `pattern` 规则校验。
+- 尚未实现正则表达式或 `pattern` 规则校验。
 - JSONL 按行解析：每个非空行必须是一个完整 JSON 值。多行格式化 JSON 对象应放入 JSON 数组文档中。
 - 当前会将输入文件整体读入内存，尚未实现流式校验。
 - 尚未实现 CSV 输入、嵌套字段路径、可配置的 null 处理方式和自定义规则扩展。
