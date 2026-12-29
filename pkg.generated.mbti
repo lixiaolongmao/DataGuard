@@ -1,0 +1,39 @@
+// Generated file, DON'T EDIT IT
+package "dataguard/dataguard"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn markdown_report(Report) -> String
+
+pub fn parse_json(String) -> @json.Json raise
+
+pub fn parse_records(String) -> Array[@json.Json] raise
+
+pub fn validate(Array[@json.Json], @json.Json) -> Report
+
+// Errors
+
+// Types and methods
+#derive(@json.ToJson)
+pub struct Issue {
+  row : Int32
+  field : String
+  code : String
+  message : String
+}
+
+pub struct Report {
+  total : Int32
+  valid : Int32
+  invalid : Int32
+  duplicate : Int32
+  issues : Array[Issue]
+}
+pub fn Report::to_json(Self) -> @json.Json
+
+// Type aliases
+
+// Traits

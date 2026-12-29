@@ -1,0 +1,115 @@
+
+///| DataGuard command line entry point.
+
+fn print_help() -> Unit {
+  println("DataGuard - JSON / JSONL data quality checker")
+  println("")
+  println("Usage:")
+  println("  moon run cmd/main -- check <data-file> <schema-file> [format] [--output <report-file>]")
+  println("")
+  println("Commands:")
+  println("  check                 Validate JSON or JSONL data")
+  println("")
+  println("Options:")
+  println("  -h, --help            Show help information")
+  println("  -V, --version         Show version information")
+  println("  --output <file>       Write report to a file")
+  println("")
+  println("Formats:")
+  println("  json                  JSON report (default)")
+  println("  markdown              Markdown report")
+  println("")
+  println("Examples:")
+  println("  moon run cmd/main -- check examples/users.jsonl examples/schema.json")
+  println("  moon run cmd/main -- check examples/users.jsonl examples/schema.json json")
+  println("  moon run cmd/main -- check examples/users.jsonl examples/schema.json markdown")
+  println("  moon run cmd/main -- check examples/users.jsonl examples/schema.json markdown --output report.md")
+}
+
+///|
+async fn main {
+  let args = @env.args()
+
+  if args.length() < 2 {
+    print_help()
+    return
+  }
+
+  if args[1] == "--help" || args[1] == "-h" {
+    print_help()
+    return
+  }
+
+  if args[1] == "--version" || args[1] == "-V" {
+    println("DataGuard version 0.1.0")
+    return
+  }
+
+  if args[1] != "check" {
+    println("Error: unknown command '" + args[1] + "'.")
+    println("Run 'moon run cmd/main -- --help' for usage.")
+    return
+  }
+
+  if args.length() >= 3 && (args[2] == "--help" || args[2] == "-h") {
+    print_help()
+    return
+  }
+
+  if args.length() < 4 {
+    println("Error: missing input file or schema file.")
+    println("Usage: moon run cmd/main -- check <data-file> <schema-file> [format] [--output <report-file>]")
+    return
+  }
+
+  let input_path = args[2]
+  let schema_path = args[3]
+
+  let mut format = "json"
+  let mut output_path = ""
+
+  let mut i = 4
+  while i < args.length() {
+    if args[i] == "json" || args[i] == "markdown" {
+      format = args[i]
+    } else if args[i] == "--output" {
+      if i + 1 < args.length() {
+        output_path = args[i + 1]
+        i = i + 1
+      } else {
+        println("Error: --output requires a file path.")
+        return
+      }
+    } else {
+      println("Error: unknown option or format '" + args[i] + "'.")
+      println("Supported formats: json, markdown")
+      println("Run 'moon run cmd/main -- --help' for usage.")
+      return
+    }
+    i = i + 1
+  }
+
+  let input = @fs.read_file(input_path).text()
+  let schema_text = @fs.read_file(schema_path).text()
+
+  let records = @app.parse_records(input)
+  let schema = @app.parse_json(schema_text)
+  let report = @app.validate(records, schema)
+
+  let output = if format == "markdown" {
+    @app.markdown_report(report)
+  } else {
+    report.to_json().stringify(indent=2)
+  }
+
+  if output_path != "" {
+    @fs.write_file(output_path, output)
+    println("Report written to: " + output_path)
+  } else {
+    println(output)
+  }
+
+  if report.invalid > 0 {
+    println("DataGuard: validation completed with " + report.invalid.to_string() + " invalid record(s).")
+  }
+}

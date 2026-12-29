@@ -1,0 +1,39 @@
+{
+  "total": 5,
+  "valid": 2,
+  "invalid": 3,
+  "duplicate": 1,
+  "pass_rate": 40,
+  "issues": [
+    {
+      "row": 3,
+      "field": "name",
+      "code": "min_length",
+      "message": "String is shorter than the minimum length."
+    },
+    {
+      "row": 3,
+      "field": "age",
+      "code": "min",
+      "message": "Value is below the minimum."
+    },
+    {
+      "row": 4,
+      "field": "id",
+      "code": "duplicate",
+      "message": "Duplicate value for unique field."
+    },
+    {
+      "row": 5,
+      "field": "id",
+      "code": "required",
+      "message": "Required field is missing."
+    },
+    {
+      "row": 5,
+      "field": "status",
+      "code": "enum",
+      "message": "Value is not in the allowed set."
+    }
+  ]
+}

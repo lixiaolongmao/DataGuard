@@ -1,0 +1,289 @@
+///| DataGuard core data quality engine.
+///| The core is deliberately pure: file IO and CLI concerns live in cmd/main.
+
+#derive(ToJson)
+pub struct Issue {
+  row : Int
+  field : String
+  code : String
+  message : String
+}
+
+pub struct Report {
+  total : Int
+  valid : Int
+  invalid : Int
+  duplicate : Int
+  issues : Array[Issue]
+}
+
+pub fn Report::to_json(self : Report) -> Json {
+  let issue_values : Array[Json] = self.issues.map(issue => {
+    "row": issue.row,
+    "field": issue.field,
+    "code": issue.code,
+    "message": issue.message,
+  })
+  {
+    "total": self.total,
+    "valid": self.valid,
+    "invalid": self.invalid,
+    "duplicate": self.duplicate,
+    "pass_rate": if self.total == 0 { 100.0 } else { self.valid.to_double() * 100.0 / self.total.to_double() },
+    "issues": issue_values,
+  }
+}
+
+fn is_space(ch : UInt16) -> Bool {
+  match ch {
+    ' ' | '\t' | '\r' | '\n' => true
+    _ => false
+  }
+}
+
+fn trim_text(source : String) -> String {
+  let mut start = 0
+  let mut end = source.length()
+  while start < end && is_space(source[start]) { start += 1 }
+  while end > start && is_space(source[end - 1]) { end -= 1 }
+  source[start:end].to_owned()
+}
+
+fn has_prefix(source : String, prefix : String) -> Bool {
+  if prefix.length() > source.length() { return false }
+  for i = 0; i < prefix.length(); i = i + 1 {
+    if source[i] != prefix[i] { return false }
+  }
+  true
+}
+
+fn has_newline(source : String) -> Bool {
+  for ch in source {
+    if ch == '\n' { return true }
+  }
+  false
+}
+
+fn split_lines(source : String) -> Array[String] {
+  let lines : Array[String] = []
+  let mut start = 0
+  for i = 0; i < source.length(); i = i + 1 {
+    if source[i] == '\n' {
+      lines.push(source[start:i].to_owned())
+      start = i + 1
+    }
+  }
+  if start <= source.length() {
+    lines.push(source[start:].to_owned())
+  }
+  lines
+}
+
+fn object_get(value : Json, key : String) -> Json? {
+  match value {
+    Object(fields) => fields.get(key)
+    _ => None
+  }
+}
+
+fn string_value(value : Json?) -> String? {
+  match value {
+    Some(String(s)) => Some(s)
+    _ => None
+  }
+}
+
+fn bool_value(value : Json?) -> Bool {
+  match value {
+    Some(True) => true
+    _ => false
+  }
+}
+
+fn number_value(value : Json?) -> Double? {
+  match value {
+    Some(Number(n, ..)) => Some(n)
+    _ => None
+  }
+}
+
+fn value_type(value : Json) -> String {
+  match value {
+    Null => "null"
+    True | False => "boolean"
+    Number(_, ..) => "number"
+    String(_) => "string"
+    Array(_) => "array"
+    Object(_) => "object"
+  }
+}
+
+fn add_issue(issues : Array[Issue], row : Int, field : String, code : String, message : String) -> Unit {
+  issues.push({ row, field, code, message })
+}
+
+fn validate_record(record : Json, schema : Json, row : Int, issues : Array[Issue]) -> Bool {
+  let before = issues.length()
+  match record {
+    Object(_) => ()
+    _ => add_issue(issues, row, "$", "record_type", "Each record must be a JSON object.")
+  }
+  match object_get(schema, "fields") {
+    Some(Object(fields)) => {
+      for (field, rule) in fields {
+        let value = object_get(record, field)
+        let required = bool_value(object_get(rule, "required"))
+        match value {
+          None => if required {
+            add_issue(issues, row, field, "required", "Required field is missing.")
+          }
+          Some(actual) => {
+            match string_value(object_get(rule, "type")) {
+              Some(expected) => {
+                let actual_type = value_type(actual)
+                let type_ok = if expected == "integer" {
+                  match actual {
+                    Number(n, ..) => n == n.floor()
+                    _ => false
+                  }
+                } else {
+                  actual_type == expected
+                }
+                if !type_ok {
+                  add_issue(issues, row, field, "type", "Expected ".to_string() + expected + ", got " + actual_type + ".")
+                }
+              }
+              None => ()
+            }
+            match number_value(Some(actual)) {
+              Some(n) => {
+                match number_value(object_get(rule, "min")) {
+                  Some(minimum) => if n < minimum {
+                    add_issue(issues, row, field, "min", "Value is below the minimum.")
+                  }
+                  None => ()
+                }
+                match number_value(object_get(rule, "max")) {
+                  Some(maximum) => if n > maximum {
+                    add_issue(issues, row, field, "max", "Value exceeds the maximum.")
+                  }
+                  None => ()
+                }
+              }
+              None => ()
+            }
+            match actual {
+              String(text) => {
+                match number_value(object_get(rule, "min_length")) {
+                  Some(minimum) => if text.length().to_double() < minimum {
+                    add_issue(issues, row, field, "min_length", "String is shorter than the minimum length.")
+                  }
+                  None => ()
+                }
+                match number_value(object_get(rule, "max_length")) {
+                  Some(maximum) => if text.length().to_double() > maximum {
+                    add_issue(issues, row, field, "max_length", "String exceeds the maximum length.")
+                  }
+                  None => ()
+                }
+              }
+              _ => ()
+            }
+            match object_get(rule, "enum") {
+              Some(Array(choices)) => if !choices.contains(actual) {
+                add_issue(issues, row, field, "enum", "Value is not in the allowed set.")
+              }
+              _ => ()
+            }
+          }
+        }
+      }
+    }
+    _ => ()
+  }
+  issues.length() == before
+}
+
+///| Validate an array of JSON records against a JSON schema.
+///| Schema format: {"fields":{"name":{"type":"string","required":true}},"unique_by":"id"}
+pub fn validate(records : Array[Json], schema : Json) -> Report {
+  let issues : Array[Issue] = []
+  let seen : Array[String] = []
+  let mut duplicate_rows = 0
+  let mut valid_count = 0
+  let unique_field = string_value(object_get(schema, "unique_by"))
+  for i, record in records {
+    let row_valid = validate_record(record, schema, i + 1, issues)
+    let duplicate = match unique_field {
+      Some(field) => match object_get(record, field) {
+        Some(value) => {
+          let key = value.stringify()
+          if seen.contains(key) { true } else { seen.push(key); false }
+        }
+        None => false
+      }
+      None => false
+    }
+    if duplicate {
+      match unique_field {
+        Some(field) => add_issue(issues, i + 1, field, "duplicate", "Duplicate value for unique field.")
+        None => ()
+      }
+    }
+    if row_valid && !duplicate { valid_count = valid_count + 1 }
+    if duplicate { duplicate_rows = duplicate_rows + 1 }
+  }
+  let invalid_count = records.length() - valid_count
+  { total: records.length(), valid: valid_count, invalid: invalid_count, duplicate: duplicate_rows, issues }
+}
+
+///| Parse one JSON document. Exposed separately for consumers embedding DataGuard.
+pub fn parse_json(source : String) -> Json raise {
+  @json.parse(source)
+}
+
+///| Parse JSON array or newline-delimited JSON records.
+pub fn parse_records(source : String) -> Array[Json] raise {
+  let trimmed = trim_text(source)
+  if trimmed == "" { return [] }
+  if has_prefix(trimmed, "[") {
+    match @json.parse(trimmed) {
+      Array(items) => items
+      _ => fail("JSON input must be an array of objects.")
+    }
+  } else if has_newline(trimmed) {
+    let records : Array[Json] = []
+    for line in split_lines(trimmed) {
+      let item = trim_text(line)
+      if item != "" {
+        records.push(@json.parse(item))
+      }
+    }
+    records
+  } else {
+    [@json.parse(trimmed)]
+  }
+}
+
+///| Render a concise Markdown report.
+pub fn markdown_report(report : Report) -> String {
+  let rate = if report.total == 0 { 100.0 } else { report.valid.to_double() * 100.0 / report.total.to_double() }
+  let builder = StringBuilder()
+  builder.write_string("# DataGuard quality report\n\n")
+  builder.write_string("| Metric | Value |\n|---|---:|\n")
+  builder.write_string("| Total records | ".to_string() + report.total.to_string() + " |\n")
+  builder.write_string("| Valid records | ".to_string() + report.valid.to_string() + " |\n")
+  builder.write_string("| Invalid records | ".to_string() + report.invalid.to_string() + " |\n")
+  builder.write_string("| Duplicate records | ".to_string() + report.duplicate.to_string() + " |\n")
+  builder.write_string("| Pass rate | ".to_string() + rate.to_string() + "% |\n\n")
+  builder.write_string("## Issues\n\n")
+  if report.issues.is_empty() {
+    builder.write_string("No issues found.\n")
+  } else {
+    builder.write_string("| Row | Field | Code | Message |\n|---:|---|---|---|\n")
+    for issue in report.issues {
+      builder.write_string("| ".to_string() + issue.row.to_string() + " | `" + issue.field + "` | `" + issue.code + "` | " + issue.message + " |\n")
+    }
+  }
+  builder.to_string()
+}

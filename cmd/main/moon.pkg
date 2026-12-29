@@ -1,0 +1,7 @@
+import {
+  "dataguard/dataguard" @app,
+  "moonbitlang/core/env",
+  "moonbitlang/async/fs" @fs,
+}
+
+pkgtype(kind: "executable")

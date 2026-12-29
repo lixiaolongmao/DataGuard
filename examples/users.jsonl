@@ -1,0 +1,5 @@
+{"id":"u001","name":"Alice","email":"alice@example.com","age":28,"status":"active"}
+{"id":"u002","name":"Bob","email":"bob@example.com","age":35,"status":"inactive"}
+{"id":"u003","name":"C","email":"c@example.com","age":-4,"status":"active"}
+{"id":"u002","name":"Duplicate","email":"dup@example.com","age":44,"status":"active"}
+{"name":"Missing ID","email":"missing@example.com","age":22,"status":"pending"}
