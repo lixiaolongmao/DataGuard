@@ -9,6 +9,10 @@ pub struct Issue {
   message : String
 }
 
+pub suberror SchemaError {
+  InvalidSchema(String, String, String)
+}
+
 pub struct Report {
   total : Int
   valid : Int
@@ -122,6 +126,133 @@ fn add_issue(issues : Array[Issue], row : Int, field : String, code : String, me
   issues.push({ row, field, code, message })
 }
 
+fn[T] schema_error(path : String, code : String, message : String) -> T raise SchemaError {
+  raise SchemaError::InvalidSchema(path, code, message)
+}
+
+fn allowed_key(key : String, allowed : Array[String]) -> Bool {
+  allowed.contains(key)
+}
+
+fn validate_schema(schema : Json) -> Unit raise SchemaError {
+  let top_fields = match schema {
+    Object(fields) => fields
+    _ => schema_error("$", "schema_type", "Schema root must be a JSON object.")
+  }
+  for (key, _) in top_fields {
+    if !allowed_key(key, ["fields", "unique_by"]) {
+      schema_error("$." + key, "unknown_schema_property", "Unknown schema property.")
+    }
+  }
+  let fields = match top_fields.get("fields") {
+    Some(Object(fields)) => fields
+    Some(_) => schema_error("$.fields", "fields_type", "'fields' must be a JSON object.")
+    None => schema_error("$.fields", "fields_required", "Schema must contain a 'fields' object.")
+  }
+  for (field, rule) in fields {
+    let path = "$.fields." + field
+    let rule_fields = match rule {
+      Object(rule_fields) => rule_fields
+      _ => schema_error(path, "field_rule_type", "Field rule must be a JSON object.")
+    }
+    for (key, _) in rule_fields {
+      if !allowed_key(key, ["type", "required", "min", "max", "min_length", "max_length", "enum"]) {
+        schema_error(path + "." + key, "unknown_field_rule", "Unknown field rule property.")
+      }
+    }
+    let field_type = match rule_fields.get("type") {
+      Some(String(value)) => {
+        if !allowed_key(value, ["string", "number", "integer", "boolean", "array", "object", "null"]) {
+          schema_error(path + ".type", "type_unknown", "Unsupported field type.")
+        }
+        Some(value)
+      }
+      Some(_) => schema_error(path + ".type", "type_type", "'type' must be a string.")
+      None => None
+    }
+    match rule_fields.get("required") {
+      Some(True) | Some(False) => ()
+      Some(_) => schema_error(path + ".required", "required_type", "'required' must be a boolean.")
+      None => ()
+    }
+    let minimum = match rule_fields.get("min") {
+      Some(Number(value, ..)) => {
+        if field_type != Some("number") && field_type != Some("integer") {
+          schema_error(path + ".min", "numeric_rule_type", "'min' is only valid for number or integer fields.")
+        }
+        Some(value)
+      }
+      Some(_) => schema_error(path + ".min", "numeric_rule_type", "'min' must be a number.")
+      None => None
+    }
+    let maximum = match rule_fields.get("max") {
+      Some(Number(value, ..)) => {
+        if field_type != Some("number") && field_type != Some("integer") {
+          schema_error(path + ".max", "numeric_rule_type", "'max' is only valid for number or integer fields.")
+        }
+        Some(value)
+      }
+      Some(_) => schema_error(path + ".max", "numeric_rule_type", "'max' must be a number.")
+      None => None
+    }
+    match (minimum, maximum) {
+      (Some(minimum), Some(maximum)) => if minimum > maximum {
+        schema_error(path, "numeric_range_conflict", "'min' must not be greater than 'max'.")
+      }
+      _ => ()
+    }
+    let min_length = match rule_fields.get("min_length") {
+      Some(Number(value, ..)) => {
+        if field_type != Some("string") {
+          schema_error(path + ".min_length", "length_rule_type", "Length rules are only valid for string fields.")
+        }
+        if value < 0.0 || value != value.floor() {
+          schema_error(path + ".min_length", "length_rule_value", "'min_length' must be a non-negative integer.")
+        }
+        Some(value)
+      }
+      Some(_) => schema_error(path + ".min_length", "length_rule_value", "'min_length' must be a non-negative integer.")
+      None => None
+    }
+    let max_length = match rule_fields.get("max_length") {
+      Some(Number(value, ..)) => {
+        if field_type != Some("string") {
+          schema_error(path + ".max_length", "length_rule_type", "Length rules are only valid for string fields.")
+        }
+        if value < 0.0 || value != value.floor() {
+          schema_error(path + ".max_length", "length_rule_value", "'max_length' must be a non-negative integer.")
+        }
+        Some(value)
+      }
+      Some(_) => schema_error(path + ".max_length", "length_rule_value", "'max_length' must be a non-negative integer.")
+      None => None
+    }
+    match (min_length, max_length) {
+      (Some(minimum), Some(maximum)) => if minimum > maximum {
+        schema_error(path, "length_range_conflict", "'min_length' must not be greater than 'max_length'.")
+      }
+      _ => ()
+    }
+    match rule_fields.get("enum") {
+      Some(Array(_)) | None => ()
+      Some(_) => schema_error(path + ".enum", "enum_type", "'enum' must be an array.")
+    }
+  }
+  match top_fields.get("unique_by") {
+    Some(String(field)) => {
+      if field == "" {
+        schema_error("$.unique_by", "unique_by_empty", "'unique_by' must not be empty.")
+      }
+      match fields.get(field) {
+        Some(_) => ()
+        None => schema_error("$.unique_by", "unique_by_unknown_field", "'unique_by' must reference a declared field.")
+      }
+    }
+    Some(_) => schema_error("$.unique_by", "unique_by_type", "'unique_by' must be a string.")
+    None => ()
+  }
+}
+
 fn validate_record(record : Json, schema : Json, row : Int, issues : Array[Issue]) -> Bool {
   let before = issues.length()
   match record {
@@ -150,7 +281,7 @@ fn validate_record(record : Json, schema : Json, row : Int, issues : Array[Issue
                   actual_type == expected
                 }
                 if !type_ok {
-                  add_issue(issues, row, field, "type", "Expected ".to_string() + expected + ", got " + actual_type + ".")
+                  add_issue(issues, row, field, "type", "Expected " + expected + ", got " + actual_type + ".")
                 }
               }
               None => ()
@@ -204,9 +335,10 @@ fn validate_record(record : Json, schema : Json, row : Int, issues : Array[Issue
   issues.length() == before
 }
 
-///| Validate an array of JSON records against a JSON schema.
+///| Validate records against a strictly validated schema.
 ///| Schema format: {"fields":{"name":{"type":"string","required":true}},"unique_by":"id"}
-pub fn validate(records : Array[Json], schema : Json) -> Report {
+pub fn validate(records : Array[Json], schema : Json) -> Report raise SchemaError {
+  validate_schema(schema)
   let issues : Array[Issue] = []
   let seen : Array[String] = []
   let mut duplicate_rows = 0
@@ -271,18 +403,18 @@ pub fn markdown_report(report : Report) -> String {
   let builder = StringBuilder()
   builder.write_string("# DataGuard quality report\n\n")
   builder.write_string("| Metric | Value |\n|---|---:|\n")
-  builder.write_string("| Total records | ".to_string() + report.total.to_string() + " |\n")
-  builder.write_string("| Valid records | ".to_string() + report.valid.to_string() + " |\n")
-  builder.write_string("| Invalid records | ".to_string() + report.invalid.to_string() + " |\n")
-  builder.write_string("| Duplicate records | ".to_string() + report.duplicate.to_string() + " |\n")
-  builder.write_string("| Pass rate | ".to_string() + rate.to_string() + "% |\n\n")
+  builder.write_string("| Total records | " + report.total.to_string() + " |\n")
+  builder.write_string("| Valid records | " + report.valid.to_string() + " |\n")
+  builder.write_string("| Invalid records | " + report.invalid.to_string() + " |\n")
+  builder.write_string("| Duplicate records | " + report.duplicate.to_string() + " |\n")
+  builder.write_string("| Pass rate | " + rate.to_string() + "% |\n\n")
   builder.write_string("## Issues\n\n")
   if report.issues.is_empty() {
     builder.write_string("No issues found.\n")
   } else {
     builder.write_string("| Row | Field | Code | Message |\n|---:|---|---|---|\n")
     for issue in report.issues {
-      builder.write_string("| ".to_string() + issue.row.to_string() + " | `" + issue.field + "` | `" + issue.code + "` | " + issue.message + " |\n")
+      builder.write_string("| " + issue.row.to_string() + " | `" + issue.field + "` | `" + issue.code + "` | " + issue.message + " |\n")
     }
   }
   builder.to_string()
