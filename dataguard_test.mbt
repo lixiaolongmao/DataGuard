@@ -1,5 +1,17 @@
 ///|
-test "valid record passes required and type rules" {
+///| Assert that a schema is rejected with the expected stable error code.
+fn expect_schema_error(schema : Json, expected_code : String) -> Unit {
+  let caught = try {
+    let _ = validate([], schema)
+    false
+  } catch {
+    SchemaError::InvalidSchema(_, code, _) => code == expected_code
+  }
+  assert_true(caught)
+}
+
+///|
+test "valid schema keeps existing validation behavior" {
   let schema : Json = {
     "fields": {
       "id": { "type": "string", "required": true },
@@ -46,4 +58,66 @@ test "duplicate unique key is reported" {
 test "parse JSONL" {
   let records = parse_records("{\"id\":1}\n{\"id\":2}\n")
   assert_eq(records.length(), 2)
+}
+
+///|
+test "schema root must be an object" {
+  expect_schema_error([], "schema_type")
+  expect_schema_error("schema", "schema_type")
+}
+
+///|
+test "fields must exist and be an object" {
+  expect_schema_error({}, "fields_required")
+  expect_schema_error({ "fields": [] }, "fields_type")
+  expect_schema_error({ "fields": null }, "fields_type")
+}
+
+///|
+test "field rules must be objects" {
+  expect_schema_error({ "fields": { "age": "integer" } }, "field_rule_type")
+}
+
+///|
+test "unknown schema and field rule properties are rejected" {
+  expect_schema_error({ "fields": {}, "extra": true }, "unknown_schema_property")
+  expect_schema_error({ "fields": { "age": { "type": "integer", "pattern": "x" } } }, "unknown_field_rule")
+}
+
+///|
+test "field rule values are type checked" {
+  expect_schema_error({ "fields": { "age": { "type": 1 } } }, "type_type")
+  expect_schema_error({ "fields": { "age": { "type": "banana" } } }, "type_unknown")
+  expect_schema_error({ "fields": { "age": { "required": "yes" } } }, "required_type")
+  expect_schema_error({ "fields": { "age": { "enum": "active" } } }, "enum_type")
+}
+
+///|
+test "numeric and length constraints are validated" {
+  expect_schema_error({ "fields": { "age": { "type": "number", "min": "zero" } } }, "numeric_rule_type")
+  expect_schema_error({ "fields": { "name": { "type": "string", "min": 0 } } }, "numeric_rule_type")
+  expect_schema_error({ "fields": { "age": { "type": "number", "min": 5, "max": 2 } } }, "numeric_range_conflict")
+  expect_schema_error({ "fields": { "name": { "type": "string", "min_length": -1 } } }, "length_rule_value")
+  expect_schema_error({ "fields": { "name": { "type": "string", "max_length": 1.5 } } }, "length_rule_value")
+  expect_schema_error({ "fields": { "age": { "type": "integer", "min_length": 1 } } }, "length_rule_type")
+  expect_schema_error({ "fields": { "name": { "type": "string", "min_length": 5, "max_length": 2 } } }, "length_range_conflict")
+}
+
+///|
+test "unique_by must reference a declared non-empty field name" {
+  expect_schema_error({ "fields": {}, "unique_by": 1 }, "unique_by_type")
+  expect_schema_error({ "fields": {}, "unique_by": "" }, "unique_by_empty")
+  expect_schema_error({ "fields": {}, "unique_by": "missing" }, "unique_by_unknown_field")
+}
+
+///|
+test "enum and type constraints are both enforced" {
+  let schema : Json = {
+    "fields": {
+      "state": { "type": "string", "enum": ["active", "inactive"] },
+    },
+  }
+  let report = validate([{ "state": "active" }, { "state": "other" }, { "state": 1 }], schema)
+  assert_eq(report.valid, 1)
+  assert_eq(report.invalid, 2)
 }
