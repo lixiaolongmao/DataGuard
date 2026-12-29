@@ -1,3 +1,17 @@
+## 2026-12-30：解析体验与文本语义（阶段 C）
+
+- **版本/分支**：v0.2.0 / `feat/v0.2.0-parser-compatibility`（基于阶段 B 合并后的 `main`）。
+- **目标**：修复 JSONL 空行导致的问题行号偏移，兼容 UTF-8 BOM，并明确字符串长度的 Unicode 计数语义。
+- **实施内容**：
+  - 新增 `parse_records_with_line_numbers`，为解析出的记录保留一基源文件物理行号；JSONL 空行会被跳过，但不会压缩后续行号。
+  - 新增 `validate_with_line_numbers`，使校验问题使用原始行号；CLI 改用这组带行号 API。
+  - 保留既有 `parse_records` 和 `validate` API，避免强迫现有嵌入式调用方迁移。
+  - `parse_json` 与记录解析会忽略输入开头的 UTF-8 BOM。
+  - `min_length` / `max_length` 改为按 Unicode 码点计数；补充字符（如 emoji）计为一个码点，组合附加符分别计数。
+- **新增回归测试**：覆盖 JSONL 空行后的物理行号、带 BOM 的 JSON/JSONL 输入，以及补充平面字符的长度边界。
+- **验证状态**：代码和测试已提交到阶段 C 分支；尚待 Windows / MoonBit Native 环境执行 `moon check`、`moon test`、`moon build --target native`。在收到实际结果前，不宣称本阶段验证通过。
+- **语义说明**：Unicode 码点长度不等于用户感知字符（字素簇）数量；例如字母加组合附加符会计为多个码点。
+
 # 优化日志
 
 本文按时间倒序记录 DataGuard 的优化工作。每条记录应区分计划、实际改动和验证证据。
