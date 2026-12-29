@@ -13,6 +13,7 @@ DataGuard 使用简洁的声明式规则文件，对 JSON 和 JSONL 数据记录
 - 支持通过 `enum` 限定字段可选值。
 - 支持通过记录级规则 `unique_by` 检测重复值。
 - 支持生成 JSON 或 Markdown 格式报告，可输出到终端或文件。
+- CLI 为自动化脚本提供明确的退出码：校验通过为 `0`，存在无效记录为 `1`，命令用法错误为 `2`。
 - 将可复用的校验逻辑与 CLI 文件读写操作分离。
 
 ## 环境要求
@@ -66,6 +67,16 @@ moon run cmd/main -- check <data-file> <schema-file> [json|markdown] [--output <
 ```
 
 报告格式默认为 `json`。可选格式参数为 `json` 或 `markdown`。
+
+### CLI 退出码
+
+| 退出码 | 含义 |
+|---:|---|
+| `0` | 命令成功；数据全部通过校验，或成功显示帮助/版本信息。 |
+| `1` | 数据校验完成，但存在一条或多条无效记录。 |
+| `2` | 命令、参数或格式用法错误。 |
+
+文件读取失败、JSON 解析失败等运行时错误会以非零状态结束；具体状态由 MoonBit 运行时错误处理决定。
 
 ## 规则文件
 
@@ -131,12 +142,13 @@ JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 
 - JSONL 按行解析：每个非空行必须是一个完整 JSON 值。多行格式化 JSON 对象应放入 JSON 数组文档中。
 - 当前会将输入文件整体读入内存，尚未实现流式校验。
 - 尚未实现 CSV 输入、嵌套字段路径、可配置的 null 处理方式和自定义规则扩展。
-- 当前 CLI 尚未定义面向 CI 流水线的非零退出码约定。
+- 自动化 CI 流水线尚未建立；应在目标环境中运行 `moon check`、`moon test` 和 `moon build --target native`。
 
 ## 项目文档
 
 - [项目架构](docs/architecture.md)
 - [开发路线图](docs/roadmap.md)
+- [优化档案](docs/optimization/README.md)
 - [项目申报书](docs/project-proposal.md)
 - [更新日志](CHANGELOG.md)
 - [贡献指南](CONTRIBUTING.md)
