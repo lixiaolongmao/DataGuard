@@ -162,8 +162,9 @@ test "string length accepts minimum and maximum boundaries" {
   let report = @dataguard.validate([{ "name": "ab" }, { "name": "abc" }, { "name": "a" }, { "name": "abcd" }], schema)
   assert_eq(report.valid, 2)
   assert_eq(report.invalid, 2)
-  assert_true(report.issues.contains(issue => issue.code == "min_length"))
-  assert_true(report.issues.contains(issue => issue.code == "max_length"))
+  assert_eq(report.issues.length(), 2)
+  assert_eq(report.issues[0].code, "min_length")
+  assert_eq(report.issues[1].code, "max_length")
 }
 
 ///| Explicit null is distinct from a missing required field.
@@ -172,7 +173,8 @@ test "null type accepts explicit null and rejects missing values" {
   let report = @dataguard.validate([{ "value": null }, {}], schema)
   assert_eq(report.valid, 1)
   assert_eq(report.invalid, 1)
-  assert_true(report.issues.contains(issue => issue.code == "required"))
+  assert_eq(report.issues.length(), 1)
+  assert_eq(report.issues[0].code, "required")
 }
 
 ///| An optional unique field does not make missing values duplicates.
