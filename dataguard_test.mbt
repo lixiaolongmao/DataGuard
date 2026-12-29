@@ -139,7 +139,7 @@ test "JSONL preserves original source line numbers" {
 ///| A leading UTF-8 BOM is accepted for JSON documents and JSONL input.
 test "leading UTF-8 BOM is ignored" {
   let document = @dataguard.parse_json("﻿{\"name\":\"ok\"}")
-  assert_true(document == { "name": "ok" })
+  assert_true(document.stringify() == "{\"name\":\"ok\"}")
   let records = @dataguard.parse_records_with_line_numbers("﻿{\"name\":\"ok\"}\n{\"name\":\"next\"}")
   assert_eq(records.length(), 2)
   assert_eq(records[0].1, 1)
