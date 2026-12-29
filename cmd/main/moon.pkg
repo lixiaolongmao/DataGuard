@@ -1,6 +1,7 @@
 import {
   "dataguard/dataguard" @app,
   "moonbitlang/core/env",
+  "moonbitlang/core/async/stdio" @stdio,
   "moonbitlang/async/fs" @fs,
 }
 
