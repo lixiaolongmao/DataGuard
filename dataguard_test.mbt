@@ -121,3 +121,37 @@ test "enum and type constraints are both enforced" {
   assert_eq(report.valid, 1)
   assert_eq(report.invalid, 2)
 }
+
+///| JSONL issue rows retain physical source line numbers, including blank lines.
+test "JSONL preserves original source line numbers" {
+  let records = @dataguard.parse_records_with_line_numbers("{\"name\":\"ok\"}\n\n{\"name\":\"\"}\n")
+  assert_eq(records.length(), 2)
+  assert_eq(records[0].1, 1)
+  assert_eq(records[1].1, 3)
+  let schema : Json = {
+    "fields": { "name": { "type": "string", "required": true, "min_length": 1 } },
+  }
+  let report = @dataguard.validate_with_line_numbers(records, schema)
+  assert_eq(report.issues.length(), 1)
+  assert_eq(report.issues[0].row, 3)
+}
+
+///| A leading UTF-8 BOM is accepted for JSON documents and JSONL input.
+test "leading UTF-8 BOM is ignored" {
+  let document = @dataguard.parse_json("﻿{\"name\":\"ok\"}")
+  assert_true(document == { "name": "ok" })
+  let records = @dataguard.parse_records_with_line_numbers("﻿{\"name\":\"ok\"}\n{\"name\":\"next\"}")
+  assert_eq(records.length(), 2)
+  assert_eq(records[0].1, 1)
+  assert_eq(records[1].1, 2)
+}
+
+///| String length constraints count Unicode code points, not UTF-16 code units.
+test "string length counts supplementary Unicode characters once" {
+  let schema : Json = {
+    "fields": { "name": { "type": "string", "min_length": 1, "max_length": 1 } },
+  }
+  let report = @dataguard.validate([{ "name": "😀" }], schema)
+  assert_eq(report.valid, 1)
+  assert_eq(report.issues.length(), 0)
+}
