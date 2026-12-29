@@ -8,9 +8,21 @@
 - **问题**：此前 Schema 根节点、`fields` 缺失或类型错误、字段规则类型错误及未知规则属性可能被静默忽略；错误的规则值也可能不生效。
 - **实施内容**：增加 `SchemaError::InvalidSchema(path, code, message)`；`validate()` 在处理记录前先执行 Schema 校验；严格检查根节点、必需的 `fields`、字段规则、支持的属性和值类型、数值/长度范围冲突，以及 `unique_by` 引用；CLI 将 Schema 错误输出到标准错误流并返回退出码 `2`。
 - **兼容性**：这是有意的严格化变更。此前被静默忽略的非法 Schema 现在会抛出错误；嵌入式 API 调用方需要处理 `SchemaError`。
-- **涉及文件**：`dataguard.mbt`、`dataguard_test.mbt`、`cmd/main/main.mbt`、`README.md`、`CHANGELOG.md`。
-- **验证状态**：已补充 Schema 正反向自动化测试；尚待在项目目标 MoonBit 工具链上运行 `moon check`、`moon test` 和 Native 构建，当前不宣称测试已通过。
-- **状态**：实现已提交到阶段 A 分支，等待本地工具链验证和后续修正。
+- **涉及文件**：`dataguard.mbt`、`dataguard_test.mbt`、`cmd/main/main.mbt`、`pkg.generated.mbti`、`README.md`、`CHANGELOG.md` 和优化档案。
+- **本地验证环境**：Windows PowerShell；MoonBit `0.1.20261218 (6ec65ea 2026-12-18)`；Native target。
+- **自动化验证结果**：
+  - `moon check`：通过，0 errors、0 warnings。
+  - `moon test`：12 passed，0 failed。
+  - `moon build --target native`：成功，生成 Native 可执行文件。
+- **CLI 手动验证结果**（临时测试文件位于系统临时目录，未修改项目示例）：
+  - Schema 顶层包含未知属性：输出路径和稳定错误码，退出码 `2`。
+  - 字段规则包含未知属性：输出路径和稳定错误码，退出码 `2`。
+  - 合法 Schema + 合法数据：报告为 1 条有效记录，退出码 `0`。
+  - 合法 Schema + 无效数据：报告为 1 条无效记录，退出码 `1`。
+  - CLI 的成功、数据校验失败和 Schema/用法错误三类退出状态均已手动验证；这些 CLI 场景尚未全部纳入自动化测试。
+- **Git 状态**：阶段 A 分支已推送；本地与远端提交同步，工作区干净。
+- **尚未覆盖**：本轮没有新增 CLI 专项自动化测试；文件读取失败、JSON 解析失败和报告写入失败等运行时错误不属于本阶段 Schema 错误处理范围，尚未在本轮单独验证。
+- **状态**：实现、自动化检查、测试、Native 构建及上述 CLI 手动场景验证均已完成；等待阶段 A 最终审查和后续 PR 流程。
 
 ## 2026-12-30：建立长期优化档案
 
