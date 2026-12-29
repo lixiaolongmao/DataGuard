@@ -9,7 +9,16 @@
   - `parse_json` 与记录解析会忽略输入开头的 UTF-8 BOM。
   - `min_length` / `max_length` 改为按 Unicode 码点计数；补充字符（如 emoji）计为一个码点，组合附加符分别计数。
 - **新增回归测试**：覆盖 JSONL 空行后的物理行号、带 BOM 的 JSON/JSONL 输入，以及补充平面字符的长度边界。
-- **验证状态**：代码和测试已提交到阶段 C 分支；尚待 Windows / MoonBit Native 环境执行 `moon check`、`moon test`、`moon build --target native`。在收到实际结果前，不宣称本阶段验证通过。
+- **自动化验证结果**（Windows / MoonBit Native）：
+  - `moon check`：通过，命令显示已是最新状态。
+  - `moon test`：15 passed，0 failed。
+  - `moon build --target native`：成功，生成 Native 可执行文件。
+- **CLI 手动验证结果**：
+  - 使用带 UTF-8 BOM 的 JSONL 数据文件和带 BOM 的 Schema 文件，二者均正常解析。
+  - 数据文件包含两条记录，中间有一个空行；第二条记录违反 `min_length`，报告准确指出 `row: 3`。
+  - 该数据校验失败的 CLI 退出码为 `1`，符合约定。
+- **生成接口文件**：`pkg.generated.mbti` 新增 `parse_records_with_line_numbers` 与 `validate_with_line_numbers` 两个公开 API 声明，已同步纳入本阶段分支。
+- **状态**：阶段 C 实现、自动化测试、Native 构建及上述 CLI 手动验证均已完成；PR #6 等待审查和合并。
 - **语义说明**：Unicode 码点长度不等于用户感知字符（字素簇）数量；例如字母加组合附加符会计为多个码点。
 
 # 优化日志
