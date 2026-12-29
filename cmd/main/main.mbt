@@ -109,7 +109,7 @@ async fn main {
   }
 
   let records = try {
-    @app.parse_records(input)
+    @app.parse_records_with_line_numbers(input)
   } catch {
     _ => {
       @stdio.stderr.text.write("Error: failed to parse data file '" + input_path + "'.\n")
@@ -127,7 +127,7 @@ async fn main {
     }
   }
   let report = try {
-    @app.validate(records, schema)
+    @app.validate_with_line_numbers(records, schema)
   } catch {
     @app.SchemaError::InvalidSchema(path, code, message) => {
       @stdio.stderr.text.write("Error: invalid schema at " + path + " [" + code + "]: " + message + "\n")
