@@ -100,6 +100,7 @@ async fn main {
     @app.SchemaError::InvalidSchema(path, code, message) => {
       @stdio.stderr.text.write("Error: invalid schema at " + path + " [" + code + "]: " + message + "\n")
       @env.exit(2)
+      panic()
     }
   }
 
