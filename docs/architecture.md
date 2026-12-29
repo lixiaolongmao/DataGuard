@@ -1,16 +1,16 @@
-# Architecture
+# 项目架构
 
-DataGuard v0.1.0 is organized around a reusable validation core and a thin command-line layer.
+DataGuard v0.1.0 采用“可复用校验核心 + 轻量命令行入口”的组织方式。
 
-## Components
+## 核心组成
 
-1. **Core package (`dataguard`)** — parses JSON text, validates records against declarative rules, detects duplicate keys, and renders reports. Validation and report construction do not perform filesystem I/O.
-2. **CLI (`cmd/main`)** — parses command-line arguments, reads the input and rule files, calls the core API, and writes the selected report to stdout or a file. Filesystem operations use the MoonBit async filesystem package.
+1. **核心包（`dataguard`）**：负责解析 JSON 文本、根据声明式规则校验记录、检测重复键并生成报告。校验和报告构建过程不执行文件系统 I/O。
+2. **命令行入口（`cmd/main`）**：负责解析命令行参数、读取数据文件和规则文件、调用核心 API，并将选定格式的报告输出到标准输出或指定文件。文件系统操作使用 MoonBit async 文件系统包。
 
-## Data flow
+## 数据处理流程
 
 ```text
-Input file (JSON array / object / JSONL)       Rule file (JSON)
+输入文件（JSON 数组 / 对象 / JSONL）       规则文件（JSON）
                   |                                  |
                   v                                  v
           parse_records()                         parse_json()
@@ -26,42 +26,42 @@ Input file (JSON array / object / JSONL)       Rule file (JSON)
                            to_json()  markdown_report()
                                  \        /
                                   v      v
-                          stdout or --output file
+                          标准输出或 --output 文件
 ```
 
-## Input parsing
+## 输入解析
 
-- A document whose trimmed text begins with `[` is parsed as a JSON array.
-- A document containing line breaks and not beginning with `[` is treated as JSONL; blank lines are ignored and each non-empty line is parsed as one JSON value.
-- Otherwise, the input is parsed as one JSON value and wrapped as a single record.
+- 去除首尾空白后，以字符 `[` 开头的文档会作为 JSON 数组解析。
+- 不以 `[` 开头且包含换行符的文档会按 JSONL 处理；空行会被忽略，每个非空行单独解析为一个 JSON 值。
+- 其他输入会作为单个 JSON 值解析，并包装为一条记录。
 
-For predictable JSONL behavior, each line must contain a complete JSON value. Pretty-printed multi-line objects belong in a JSON array document instead.
+为保证 JSONL 输入行为明确，每一行都必须包含一个完整的 JSON 值。多行格式化对象应使用 JSON 数组文档，而不是拆分成多行 JSONL。
 
-## Rule evaluation
+## 规则校验
 
-The schema's `fields` object maps field names to optional constraints:
+规则文件中的 `fields` 对象将字段名映射到可选约束：
 
-- `required` reports a missing field when true.
-- `type` checks the JSON type. The special `integer` type accepts numeric values with no fractional part.
-- `min` and `max` constrain numeric values.
-- `min_length` and `max_length` constrain string lengths.
-- `enum` checks whether the value is one of the configured JSON values.
+- `required`：为 `true` 时，字段缺失会产生问题。
+- `type`：检查 JSON 类型。特殊类型 `integer` 接受没有小数部分的数值。
+- `min` 和 `max`：限制数值范围。
+- `min_length` 和 `max_length`：限制字符串长度。
+- `enum`：检查字段值是否属于配置的 JSON 值集合。
 
-Configured constraints are evaluated independently, so a value may produce more than one issue.
+各项已配置约束会独立执行，因此同一个值可能产生多条问题明细。
 
-After field validation, `unique_by` checks a configured field across records. A repeated value marks the later record as a duplicate; the first occurrence is retained. Records with any field issue or duplicate issue are counted as invalid.
+字段校验完成后，`unique_by` 会检查多条记录中指定字段的值是否重复。重复值会将后出现的记录标记为重复，首次出现的记录保留。存在字段问题或重复问题的记录都会计入无效记录。
 
-## Report model
+## 报告模型
 
-Each issue contains:
+每条问题明细包含：
 
-- `row`: 1-based record index
-- `field`: field name (or `$` for a record that is not a JSON object)
-- `code`: machine-readable issue code
-- `message`: human-readable explanation
+- `row`：从 1 开始计数的记录序号。
+- `field`：字段名；如果记录不是 JSON 对象，则使用 `$`。
+- `code`：机器可读的问题代码。
+- `message`：面向用户的说明信息。
 
-The report aggregates total, valid, invalid, and duplicate record counts. Its pass rate is valid / total × 100; an empty input is treated as a 100% pass rate.
+报告汇总记录总数、有效记录数、无效记录数和重复记录数。通过率按有效记录数 / 总记录数 × 100 计算；空输入的通过率按 100% 处理。
 
-## Current boundaries
+## 当前实现边界
 
-The current implementation reads complete files into memory. It does not yet provide streaming validation, CSV support, nested field paths, regular-expression constraints, configurable null handling, or a CI-oriented exit-code contract.
+当前实现会将完整输入文件读入内存，尚未提供流式校验、CSV 支持、嵌套字段路径、正则表达式约束、可配置 null 处理方式，也尚未定义面向 CI 的退出码约定。
