@@ -1,11 +1,11 @@
 ///|
 ///| Assert that a schema is rejected with the expected stable error code.
-fn expect_schema_error(schema : Json, expected_code : String) -> Unit {
+fn expect_schema_error(schema : Json, expected_code : String) -> Unit raise {
   let caught = try {
-    let _ = validate([], schema)
+    let _ = @dataguard.validate([], schema)
     false
   } catch {
-    SchemaError::InvalidSchema(_, code, _) => code == expected_code
+    @dataguard.SchemaError::InvalidSchema(_, code, _) => code == expected_code
   }
   assert_true(caught)
 }
@@ -23,7 +23,7 @@ test "valid schema keeps existing validation behavior" {
     { "id": "u1", "age": 20 },
     { "id": "u2", "age": 35 },
   ]
-  let report = validate(records, schema)
+  let report = @dataguard.validate(records, schema)
   assert_eq(report.total, 2)
   assert_eq(report.valid, 2)
   assert_eq(report.issues.length(), 0)
@@ -37,7 +37,7 @@ test "missing field and invalid range are reported" {
       "age": { "type": "number", "min": 0 },
     },
   }
-  let report = validate([{ "age": -2 }], schema)
+  let report = @dataguard.validate([{ "age": -2 }], schema)
   assert_eq(report.total, 1)
   assert_eq(report.valid, 0)
   assert_true(report.issues.length() >= 2)
@@ -49,14 +49,14 @@ test "duplicate unique key is reported" {
     "fields": { "id": { "type": "string", "required": true } },
     "unique_by": "id",
   }
-  let report = validate([{ "id": "same" }, { "id": "same" }], schema)
+  let report = @dataguard.validate([{ "id": "same" }, { "id": "same" }], schema)
   assert_eq(report.duplicate, 1)
   assert_eq(report.valid, 1)
 }
 
 ///|
 test "parse JSONL" {
-  let records = parse_records("{\"id\":1}\n{\"id\":2}\n")
+  let records = @dataguard.parse_records("{\"id\":1}\n{\"id\":2}\n")
   assert_eq(records.length(), 2)
 }
 
@@ -117,7 +117,7 @@ test "enum and type constraints are both enforced" {
       "state": { "type": "string", "enum": ["active", "inactive"] },
     },
   }
-  let report = validate([{ "state": "active" }, { "state": "other" }, { "state": 1 }], schema)
+  let report = @dataguard.validate([{ "state": "active" }, { "state": "other" }, { "state": 1 }], schema)
   assert_eq(report.valid, 1)
   assert_eq(report.invalid, 2)
 }
