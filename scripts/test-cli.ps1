@@ -1,10 +1,10 @@
 param()
 $ErrorActionPreference = "Stop"
-# PowerShell 7 can treat stderr from native executables as terminating errors
-# when $ErrorActionPreference is Stop. DataGuard intentionally writes expected
-# validation/runtime diagnostics to stderr, so capture them without aborting
-# the exit-code assertions.
-$PSNativeCommandUseErrorActionPreference = $false
+# PowerShell 7 can promote native stderr to terminating errors when this
+# preference is enabled. DataGuard intentionally writes diagnostics to stderr.
+if (Test-Path Variable:PSNativeCommandUseErrorActionPreference) {
+  $PSNativeCommandUseErrorActionPreference = $false
+}
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("dataguard-cli-tests-" + [guid]::NewGuid().ToString("N"))
@@ -16,8 +16,17 @@ function Write-TestFile([string]$Name, [string]$Content) {
   return $path
 }
 function Assert-ExitCode([string]$Name, [int]$Expected, [string[]]$CliArgs) {
-  $output = & moon run cmd/main -- @CliArgs 2>&1 | Out-String
-  $actual = $LASTEXITCODE
+  # Windows PowerShell 5.1 turns redirected native stderr into ErrorRecords.
+  # Temporarily use Continue so expected stderr does not abort this assertion.
+  $previousPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    $output = & moon run cmd/main -- @CliArgs 2>&1 | Out-String
+    $actual = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previousPreference
+  }
   if ($actual -ne $Expected) {
     throw ($Name + ": expected exit " + $Expected + ", got " + $actual + "." + [Environment]::NewLine + $output)
   }
