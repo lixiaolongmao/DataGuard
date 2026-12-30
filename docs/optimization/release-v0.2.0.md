@@ -1,60 +1,54 @@
-# DataGuard v0.2.0 发布准备审查
+# DataGuard v0.2.0 发布审查与结果记录
 
-## 审查目的
+## 记录目的
 
-核对 v0.2.0 已合并实现、项目对外说明、版本变更记录和包元数据，确保正式发布前的信息准确，不将计划功能误报为已交付能力。
+归档 v0.2.0 正式发布前的一致性检查，以及最终 Tag 和 GitHub Release 的创建结果。本文是历史发布记录；其中“发布前检查”描述当时的审查范围，最终状态以本文“发布结果”为准。
 
 ## 审查范围
 
-- 根目录 `README.md`
-- 根目录 `CHANGELOG.md`
-- 根目录 `moon.mod`
-- `docs/optimization/README.md`
-- `docs/optimization/v0.2.0.md`
-- `docs/optimization/optimization-log.md`
-- 已合并的阶段 A–D：PR #3 至 PR #7
+- 根目录 README、CHANGELOG、CONTRIBUTING。
+- 根目录 `moon.mod` 版本元数据。
+- `docs/optimization/` 中的版本计划和过程记录。
+- 已合并的阶段 A–D：PR #3 至 PR #7。
+- 发布准备文档 PR #8。
 
-## 审查结论与本轮修订
+## 发布前检查结论
 
-### README
+### 功能说明与 CHANGELOG
 
-- 增加 v0.2.0 当前版本状态，并明确仍处于发布准备阶段。
-- 按实际交付整理严格 Schema 校验、CLI 退出码 0/1/2/3、文件/解析错误处理、UTF-8 BOM、JSONL 物理行号和 Unicode 码点长度语义。
-- 补充带行号 API 的介绍和 Windows PowerShell CLI 集成测试命令。
-- 保留 JSONL 非流式、未实现 CSV/嵌套路径/正则/自定义 null 策略等限制。
+- 对照阶段 A–D 的已合并实现，整理严格 Schema 校验、CLI 退出码 0 / 1 / 2 / 3、文件与解析错误处理、UTF-8 BOM、JSONL 物理行号、Unicode 码点长度和带行号 API。
+- 将 v0.2.0 已完成变更归档至 CHANGELOG 的 `[0.2.0]` 区域，并保留 `[Unreleased]` 供后续开发使用。
+- 保留正则、CSV、嵌套字段路径、流式处理和自动化 CI 等尚未实现的范围说明。
 
-### CHANGELOG
+### 版本元数据与文档
 
-- 将已完成的阶段 A–D 变更从 `[Unreleased]` 归档至 `[0.2.0]`。
-- 按新增、变更、兼容性说明和验证分类。
-- 保留空的 `[Unreleased]` 区域，供后续开发使用。
-- 兼容性说明明确指出严格 Schema 校验和 Unicode 长度语义的变化。
+- `moon.mod` package version 更新为 `0.2.0`。
+- README、CHANGELOG、优化计划和版本档案统一记录 v0.2.0 的交付范围。
+- 发布准备文档 PR #8 已合并。
 
-### 版本元数据
+## 发布前验证证据
 
-- 将 `moon.mod` 的 package version 从 `0.1.0` 更新为 `0.2.0`。
-- 该修改只对齐项目包元数据，不表示 Git Tag 或 GitHub Release 已创建。
+在 Windows / MoonBit Native 环境中完成：
 
-### 优化档案
-
-- 将阶段 D 的 PR 状态修正为已合并。
-- 汇总阶段 A–D 已交付内容和测试证据。
-- 将未纳入 v0.2.0 的功能保留为后续候选任务。
-- 在优化日志中分别记录版本说明整理与发布一致性审查过程。
-
-## 已有验证证据
-
-以下为阶段 D 已完成的本地验证记录，并非本次文档修改后重新执行的结果：
-
-- Windows / MoonBit Native：`moon check` 通过。
+- `moon check`：通过。
 - `moon test`：20 passed，0 failed。
 - `moon build --target native`：成功。
 - `scripts/test-cli.ps1`：8 个 CLI 场景全部通过，覆盖退出码 0、1、2、3。
-- PowerShell 5.1 stderr 兼容性已实际验证。
+- `git diff --check`：通过；发布前工作区干净。
 
-## 发布边界与待办
+这些结果是发布前验证记录；后续纯文档修订不应被误读为重新执行了 MoonBit 测试。
 
-- 本轮只整理文档和 package version 元数据，不修改 MoonBit 实现。
-- 当前分支 PR 尚待审查和合并。
-- 合并后仍建议在干净的 `main` 上重新运行 `moon check`、`moon test`、`moon build --target native` 和 `scripts/test-cli.ps1`。
-- Git Tag `v0.2.0` 与 GitHub Release 尚未创建；需由维护者在审查通过后另行决定。
+## 发布结果
+
+- Git Tag：`v0.2.0`，已创建并推送至远端。
+- Tag 指向提交：`e066cbb2627f5c226bf024baa3d6484aaae39216`。
+- GitHub Release：**DataGuard v0.2.0**，已正式发布。
+- Release 状态：非预发布版本，并标记为最新 Release。
+- Release 地址：[https://github.com/lixiaolongmao/DataGuard/releases/tag/v0.2.0](https://github.com/lixiaolongmao/DataGuard/releases/tag/v0.2.0)。
+
+## 后续维护约定
+
+- 面向使用者的当前能力以根目录 README 和[使用指南](../usage.md)为准。
+- 版本变更以根目录 CHANGELOG 为准。
+- 未承诺版本的候选方向维护在 [future-improvements.md](future-improvements.md)。
+- 后续文档和实现变更应记录实际验证结果，不追溯性地声称历史测试覆盖了新改动。
