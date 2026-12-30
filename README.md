@@ -2,21 +2,26 @@
 
 **使用 MoonBit 编写的轻量级数据质量校验工具。**
 
+<text></text>
+
+**当前版本：v0.2.0（发布准备中）**
+
 DataGuard 使用简洁的声明式规则文件，对 JSON 和 JSONL 数据记录进行校验。项目面向本地开发场景，提供可复用的校验核心库和命令行工具。
 
-## 功能特性
+## v0.2.0 功能特性
 
 - 支持 JSON 数组、单个 JSON 对象，以及逐行存储的 JSONL 数据（每行一个完整 JSON 值）；JSONL 问题行号对应原文件物理行号。
-- 自动忽略 JSON/JSONL 文件开头的 UTF-8 BOM。
+- JSON、JSONL 和 Schema JSON 输入支持忽略文件开头的 UTF-8 BOM。
 - 支持必填字段和基本类型校验：`string`、`number`、`integer`、`boolean`、`array`、`object`、`null`。
 - 支持数值范围约束：`min` / `max`。
-- 支持字符串长度约束：`min_length` / `max_length`。
-- 支持通过 `enum` 限定字段可选值。
+- 支持字符串长度约束：`min_length` / `max_length`，按 Unicode 码点计数。
+- 支持通过 `enum` 限定字段可选值，允许混合 JSON 类型。
 - 支持通过记录级规则 `unique_by` 检测重复值。
-- 对 Schema 执行严格结构校验：缺失、类型错误、冲突规则和未知属性都会被拒绝。
+- 对 Schema 执行严格结构校验；未知属性、错误类型和冲突约束会明确报错。
+- 提供带源行号的解析与校验 API，同时保留原有不带行号的 API。
 - 支持生成 JSON 或 Markdown 格式报告，可输出到终端或文件。
-- CLI 为自动化脚本提供明确的退出码：校验通过为 `0`，存在无效记录为 `1`，命令用法错误或 Schema 错误为 `2`。
-- 将可复用的校验逻辑与 CLI 文件读写操作分离。
+- CLI 提供稳定退出码：成功 `0`、数据校验失败 `1`、用法或 Schema 错误 `2`、文件读写或 JSON 解析错误 `3`。
+- 核心校验逻辑与 CLI 文件读写操作分离。
 
 ## 环境要求
 
@@ -32,6 +37,12 @@ DataGuard 使用简洁的声明式规则文件，对 JSON 和 JSONL 数据记录
 moon check
 moon test
 moon build --target native
+```
+
+Windows PowerShell 环境还可运行 CLI 集成测试：
+
+```powershell
+.\scripts\test-cli.ps1
 ```
 
 ## 快速开始
@@ -137,11 +148,13 @@ JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 
 
 - `parse_json(source)`
 - `parse_records(source)`
+- `parse_records_with_line_numbers(source)`：解析记录并保留源文件行号。
 - `validate(records, schema)`（可能抛出 `SchemaError`）
+- `validate_with_line_numbers(records, schema)`（可能抛出 `SchemaError`）
 - `Report::to_json()`
 - `markdown_report(report)`
 
-核心校验函数不执行文件读写。输入文件读取和报告写入由 CLI 负责。
+核心校验函数不执行文件读写。输入文件读取和报告写入由 CLI 负责。带行号 API 与原有 API 并存，调用方可按需要选择。
 
 ## 当前版本范围与限制
 
@@ -149,6 +162,7 @@ JSON 报告包含 `total`、`valid`、`invalid`、`duplicate`、`pass_rate` 和 
 - JSONL 按行解析：每个非空行必须是一个完整 JSON 值。多行格式化 JSON 对象应放入 JSON 数组文档中。
 - 当前会将输入文件整体读入内存，尚未实现流式校验。
 - 尚未实现 CSV 输入、嵌套字段路径、可配置的 null 处理方式和自定义规则扩展。
+- `min_length` / `max_length` 统计 Unicode 码点，不等同于用户感知字素簇数量。
 - 自动化 CI 流水线尚未建立；应在目标环境中运行 `moon check`、`moon test` 和 `moon build --target native`。
 
 ## 项目文档
