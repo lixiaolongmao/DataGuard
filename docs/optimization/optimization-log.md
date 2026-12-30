@@ -1,3 +1,30 @@
+# 优化日志
+
+本文按时间倒序记录 DataGuard 的优化工作。每条记录应区分计划、实际改动和验证证据。
+
+## 2026-12-30：v0.2.0 发布准备与文档一致性审查
+
+- **版本/分支**：v0.2.0 / `docs/v0.2.0-release-preparation`。
+- **目标**：在准备版本发布说明前，对照已合并实现、测试结果和项目文档，避免将计划功能误写为已实现能力。
+- **检查范围**：根目录 README、CHANGELOG、`moon.mod`、优化档案及阶段 A–D 的已合并记录。
+- **发现与处理**：
+  - README 原有功能介绍已包含大部分阶段成果，但缺少清晰的当前版本状态，并未突出带行号 API、CLI 运行时错误退出码和自动化 CLI 测试入口。
+  - CHANGELOG 中阶段 A–D 的已完成变更仍位于 `[Unreleased]`，本轮将其归档至 `[0.2.0]`，并保留空的 Unreleased 占位区。
+  - 优化计划中阶段 D 仍标注 PR 等待合并，与 PR #7 已合并的事实不一致；本轮将同步修正状态。
+  - 明确保留尚未实现的功能限制：正则、CSV、嵌套字段路径、流式处理和自动化 CI 不作为 v0.2.0 已有能力宣传。
+- **文档变更**：更新 README、CHANGELOG、版本计划和优化总览；新增独立的 v0.2.0 发布准备审查记录。
+- **验证边界**：本轮为文档与版本元数据整理，不修改 MoonBit 实现；既有测试结果引用阶段 D 的本地记录，不宣称本轮重新运行了测试。
+- **状态**：文档修订已提交到发布准备分支，等待 PR 审查；尚未创建 Git Tag 或 GitHub Release。
+
+## 2026-12-30：v0.2.0 功能清单与发布说明整理
+
+- **目标**：把阶段 A–D 的实际交付整理为面向使用者的功能说明和版本变更记录。
+- **README 整理**：突出严格 Schema 校验、四类 CLI 退出码、UTF-8 BOM 处理、JSONL 物理行号、Unicode 码点长度语义、带行号 API 和 CLI 集成测试命令。
+- **CHANGELOG 整理**：按新增、变更、兼容性说明和验证四类归档 v0.2.0 内容；不把未实现的路线图项目写入版本功能。
+- **版本元数据**：将 `moon.mod` 包版本从 `0.1.0` 更新为 `0.2.0`，使包元数据与本次版本文档一致。此项仅为版本元数据更新，不代表已发布 Git Tag 或 Release。
+- **验证依据**：引用阶段 D 已完成的 `moon check`、20 项 MoonBit 测试、Native 构建和 8 项 CLI 集成测试结果。
+- **状态**：文档与版本元数据整理完成，等待发布准备 PR 审查。
+
 ## 2026-12-30：解析体验与文本语义（阶段 C）
 
 - **版本/分支**：v0.2.0 / `feat/v0.2.0-parser-compatibility`（基于阶段 B 合并后的 `main`）。
@@ -34,56 +61,28 @@
   - `moon build --target native`：成功。
   - `scripts/test-cli.ps1`：8 个场景全部通过，覆盖退出码 0（合法数据）、1（数据校验失败）、2（Schema 结构错误、CLI format 错误）、3（数据文件缺失、数据 JSON 语法错误、Schema JSON 语法错误、报告写入失败）。
   - PowerShell 脚本已针对 Windows PowerShell 5.1 的原生 stderr 行为修复，并在当前 Windows 环境实际运行通过。
-- **状态**：阶段 D 核心回归测试、CLI 退出码自动化测试及 Native 构建均已由本地验证通过；PR #7 等待最终审查与合并。
-
-# 优化日志
-
-本文按时间倒序记录 DataGuard 的优化工作。每条记录应区分计划、实际改动和验证证据。
+- **状态**：阶段 D 核心回归测试、CLI 退出码自动化测试及 Native 构建均已由本地验证通过；PR #7 已合并。
 
 ## 2026-12-30：CLI 运行时错误处理（阶段 B）
 
-- **版本/分支**：v0.2.0 / `feat/v0.2.0-cli-runtime-errors`（基于阶段 A 分支）。
+- **版本/分支**：v0.2.0 / `feat/v0.2.0-cli-runtime-errors`（基于阶段 A 合并后的分支）。
 - **目标**：将文件读取、数据/Schema JSON 解析和报告写入失败从未定义的运行时退出行为统一为 CLI 退出码 `3`。
 - **实施内容**：分别捕获数据文件读取、Schema 文件读取、JSON/JSONL 数据解析、Schema JSON 语法解析及报告文件写入错误；错误信息写入标准错误流并指出对应路径。
 - **退出码边界**：成功为 `0`；数据校验失败为 `1`；用法错误或语法正确但结构无效的 Schema 为 `2`；文件 I/O 或 JSON/JSONL 语法解析失败为 `3`。
 - **兼容性**：此前依赖 MoonBit 运行时默认错误退出行为的脚本，现在可依赖稳定的退出码 `3`。Schema JSON 语法解析错误与 Schema 结构校验错误明确区分。
-- **自动化验证结果**：
-  - `moon check`：通过。
-  - `moon test`：12 passed，0 failed。
-  - `moon build --target native`：成功，生成 Native 可执行文件。
-- **CLI 手动验证结果**（PowerShell，临时测试文件位于系统临时目录）：
-  - 数据文件不存在：退出码 `3`。
-  - Schema 文件不存在：退出码 `3`。
-  - 数据 JSON 解析失败：退出码 `3`。
-  - Schema JSON 语法解析失败：退出码 `3`。
-  - Schema 结构错误：输出 `$.unexpected [unknown_schema_property]`，退出码 `2`。
-  - 报告输出目标为目录、写入失败：退出码 `3`。
-  - 合法 Schema + 合法数据：报告显示 1 条有效记录，退出码 `0`。
-  - 上述 7 个 CLI 场景的实际退出码均与预期一致。
-- **验证状态**：本地自动化检查、测试、Native 构建及上述 CLI 手动场景全部通过。
+- **自动化验证结果**：`moon check` 通过；`moon test` 为 12 passed、0 failed；`moon build --target native` 成功。
+- **CLI 手动验证结果**：数据文件缺失、Schema 文件缺失、数据 JSON 解析失败、Schema JSON 语法解析失败、Schema 结构错误、报告写入失败及合法数据共 7 个场景，实际退出码均符合预期。
 - **限制**：当前 CLI 错误输出提供失败阶段和路径，不输出底层运行时异常文本，以保持稳定且避免泄露本地文件系统细节。
+- **状态**：阶段 B 已完成并合并，PR #5。
 
 ## 2026-12-30：严格 Schema 校验（阶段 A）
 
-- **版本/分支**：v0.2.0 / `feat/v0.2.0-schema-validation`（基于 CLI 退出码分支）。
+- **版本/分支**：v0.2.0 / `feat/v0.2.0-schema-validation`。
 - **问题**：此前 Schema 根节点、`fields` 缺失或类型错误、字段规则类型错误及未知规则属性可能被静默忽略；错误的规则值也可能不生效。
 - **实施内容**：增加 `SchemaError::InvalidSchema(path, code, message)`；`validate()` 在处理记录前先执行 Schema 校验；严格检查根节点、必需的 `fields`、字段规则、支持的属性和值类型、数值/长度范围冲突，以及 `unique_by` 引用；CLI 将 Schema 错误输出到标准错误流并返回退出码 `2`。
 - **兼容性**：这是有意的严格化变更。此前被静默忽略的非法 Schema 现在会抛出错误；嵌入式 API 调用方需要处理 `SchemaError`。
-- **涉及文件**：`dataguard.mbt`、`dataguard_test.mbt`、`cmd/main/main.mbt`、`pkg.generated.mbti`、`README.md`、`CHANGELOG.md` 和优化档案。
-- **本地验证环境**：Windows PowerShell；MoonBit `0.1.20261218 (6ec65ea 2026-12-18)`；Native target。
-- **自动化验证结果**：
-  - `moon check`：通过，0 errors、0 warnings。
-  - `moon test`：12 passed，0 failed。
-  - `moon build --target native`：成功，生成 Native 可执行文件。
-- **CLI 手动验证结果**（临时测试文件位于系统临时目录，未修改项目示例）：
-  - Schema 顶层包含未知属性：输出路径和稳定错误码，退出码 `2`。
-  - 字段规则包含未知属性：输出路径和稳定错误码，退出码 `2`。
-  - 合法 Schema + 合法数据：报告为 1 条有效记录，退出码 `0`。
-  - 合法 Schema + 无效数据：报告为 1 条无效记录，退出码 `1`。
-  - CLI 的成功、数据校验失败和 Schema/用法错误三类退出状态均已手动验证；这些 CLI 场景尚未全部纳入自动化测试。
-- **Git 状态**：阶段 A 分支已推送；本地与远端提交同步，工作区干净。
-- **尚未覆盖**：本轮没有新增 CLI 专项自动化测试；文件读取失败、JSON 解析失败和报告写入失败等运行时错误不属于本阶段 Schema 错误处理范围，尚未在本轮单独验证。
-- **状态**：实现、自动化检查、测试、Native 构建及上述 CLI 手动场景验证均已完成；等待阶段 A 最终审查和后续 PR 流程。
+- **自动化验证结果**：`moon check` 通过，0 errors、0 warnings；`moon test` 为 12 passed、0 failed；`moon build --target native` 成功。
+- **状态**：阶段 A 已完成并合并，PR #4。
 
 ## 2026-12-30：建立长期优化档案
 
@@ -91,23 +90,13 @@
 - **目的**：集中维护版本优化计划、长期问题清单和每轮优化记录。
 - **代码变更**：无。
 - **测试情况**：未运行测试；本次仅新增文档。
-- **状态**：文档目录已建立；后续优化任务尚待逐项评估和实施。
+- **状态**：文档目录已建立。
 
 ## 2026-12-30：为 CLI 增加退出码约定
 
-- **版本/分支**：v0.2.0 / `feat/v0.2.0-cli-exit-codes`
+- **版本/分支**：v0.2.0 / `feat/v0.2.0-cli-exit-codes`。
 - **问题**：原 CLI 在数据校验失败、未知命令和参数错误时只打印提示并正常返回，自动化脚本无法可靠区分成功与失败。
 - **实施内容**：数据存在无效记录时退出码设为 `1`；命令或参数用法错误时退出码设为 `2`；成功和帮助/版本命令保持 `0`。参数错误与校验失败提示写入标准错误流。
-- **涉及文件**：`cmd/main/main.mbt`、`cmd/main/moon.pkg`、`README.md`、`CHANGELOG.md`。
-- **验证命令与结果**：
-  - `moon check`：0 errors，4 warnings。警告均为测试文件中包内函数未显式使用 `@dataguard.` 限定，不影响检查通过。
-  - `moon test`：4 passed，0 failed。
-  - `moon build --target native`：成功，生成 Native 可执行文件。
-  - `moon run cmd/main -- check examples/users.jsonl examples/schema.json`：报告显示 3 条无效记录，PowerShell `$LASTEXITCODE` 为 `1`。
-  - `moon run cmd/main -- wrong-command`：`$LASTEXITCODE` 为 `2`。
-  - `moon run cmd/main -- --help` 与 `moon run cmd/main -- --version`：均返回 `0`。
-  - 使用临时 JSONL 文件验证一条符合 schema 的记录：`total=1`、`valid=1`、`invalid=0`、`issues=[]`，`$LASTEXITCODE` 为 `0`；临时文件随后已删除。
-  - `git diff --check origin/main...HEAD`：通过；`git status --short`：工作区干净。
-- **兼容性与已知限制**：CLI 自动化行为由原先校验失败时正常返回改为标准非零退出码；依赖旧行为的脚本需调整。当前测试验证了成功、校验失败和用法错误的退出码；文件读取失败、JSON 解析失败等运行时错误未在本轮单独验证。
-- **相关提交/PR**：[PR #3：Define CLI exit codes for validation results](https://github.com/lixiaolongmao/DataGuard/pull/3)，提交 `368f0fb`。
-- **状态**：本地检查、测试、Native 构建及上述 CLI 场景验证均已完成，等待 PR 审查与合并。
+- **验证结果**：`moon check` 通过（当时有 4 条非阻断 warning）；`moon test` 为 4 passed、0 failed；Native 构建成功；CLI 成功、校验失败、用法错误及帮助/版本场景手动验证符合预期。
+- **相关 PR**：[PR #3：Define CLI exit codes for validation results](https://github.com/lixiaolongmao/DataGuard/pull/3)。
+- **状态**：阶段已完成并合并，PR #3。
