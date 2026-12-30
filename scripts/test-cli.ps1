@@ -1,5 +1,10 @@
 param()
 $ErrorActionPreference = "Stop"
+# PowerShell 7 can treat stderr from native executables as terminating errors
+# when $ErrorActionPreference is Stop. DataGuard intentionally writes expected
+# validation/runtime diagnostics to stderr, so capture them without aborting
+# the exit-code assertions.
+$PSNativeCommandUseErrorActionPreference = $false
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("dataguard-cli-tests-" + [guid]::NewGuid().ToString("N"))
