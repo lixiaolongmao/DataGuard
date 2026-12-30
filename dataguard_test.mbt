@@ -155,3 +155,51 @@ test "string length counts supplementary Unicode characters once" {
   assert_eq(report.valid, 1)
   assert_eq(report.issues.length(), 0)
 }
+
+///| String length constraints accept both inclusive boundaries.
+test "string length accepts minimum and maximum boundaries" {
+  let schema : Json = { "fields": { "name": { "type": "string", "min_length": 2, "max_length": 3 } } }
+  let report = @dataguard.validate([{ "name": "ab" }, { "name": "abc" }, { "name": "a" }, { "name": "abcd" }], schema)
+  assert_eq(report.valid, 2)
+  assert_eq(report.invalid, 2)
+  assert_eq(report.issues.length(), 2)
+  assert_eq(report.issues[0].code, "min_length")
+  assert_eq(report.issues[1].code, "max_length")
+}
+
+///| Explicit null is distinct from a missing required field.
+test "null type accepts explicit null and rejects missing values" {
+  let schema : Json = { "fields": { "value": { "type": "null", "required": true } } }
+  let report = @dataguard.validate([{ "value": null }, {}], schema)
+  assert_eq(report.valid, 1)
+  assert_eq(report.invalid, 1)
+  assert_eq(report.issues.length(), 1)
+  assert_eq(report.issues[0].code, "required")
+}
+
+///| An optional unique field does not make missing values duplicates.
+test "optional unique_by field ignores records where the field is absent" {
+  let schema : Json = { "fields": { "id": { "type": "string" } }, "unique_by": "id" }
+  let report = @dataguard.validate([{}, {}, { "id": "x" }, { "id": "x" }], schema)
+  assert_eq(report.total, 4)
+  assert_eq(report.duplicate, 1)
+  assert_eq(report.valid, 3)
+}
+
+///| Enum membership remains exact for null and primitive values.
+test "enum supports null and mixed primitive values" {
+  let schema : Json = { "fields": { "value": { "enum": [null, "ready", 7, true] } } }
+  let report = @dataguard.validate([{ "value": null }, { "value": "ready" }, { "value": 7 }, { "value": true }, { "value": false }], schema)
+  assert_eq(report.valid, 4)
+  assert_eq(report.invalid, 1)
+}
+
+///| Empty input is a valid empty dataset and has a 100 percent pass rate.
+test "empty records produce an empty successful report" {
+  let schema : Json = { "fields": {} }
+  let report = @dataguard.validate([], schema)
+  assert_eq(report.total, 0)
+  assert_eq(report.valid, 0)
+  assert_eq(report.invalid, 0)
+  assert_true(report.issues.is_empty())
+}
