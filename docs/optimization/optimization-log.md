@@ -28,7 +28,13 @@
 - **新增核心测试**：字符串长度上下边界、显式 null 与缺失字段区别、可选 `unique_by`、混合类型 enum、空数据集。
 - **新增 CLI 测试**：`scripts/test-cli.ps1`，覆盖退出码 0/1/2/3；运行时错误包含缺失文件、数据 JSON 语法错误、Schema JSON 语法错误和报告写入失败。
 - **语义边界**：`unique_by` 对象/数组当前使用 JSON 序列化文本作为去重键。本阶段不改变对象键顺序语义，后续需先定义结构相等规则再实施。
-- **验证状态**：等待 Windows / MoonBit Native 本地执行 `moon check`、`moon test`、`moon build --target native` 与 CLI 集成脚本。
+- **自动化验证结果**（Windows / MoonBit Native）：
+  - `moon check`：通过。
+  - `moon test`：20 passed，0 failed。
+  - `moon build --target native`：成功。
+  - `scripts/test-cli.ps1`：8 个场景全部通过，覆盖退出码 0（合法数据）、1（数据校验失败）、2（Schema 结构错误、CLI format 错误）、3（数据文件缺失、数据 JSON 语法错误、Schema JSON 语法错误、报告写入失败）。
+  - PowerShell 脚本已针对 Windows PowerShell 5.1 的原生 stderr 行为修复，并在当前 Windows 环境实际运行通过。
+- **状态**：阶段 D 核心回归测试、CLI 退出码自动化测试及 Native 构建均已由本地验证通过；PR #7 等待最终审查与合并。
 
 # 优化日志
 
