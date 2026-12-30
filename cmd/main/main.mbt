@@ -41,7 +41,7 @@ async fn main {
   }
 
   if args[1] == "--version" || args[1] == "-V" {
-    println("DataGuard version 0.1.0")
+    println("DataGuard version 0.2.0")
     return
   }
 
