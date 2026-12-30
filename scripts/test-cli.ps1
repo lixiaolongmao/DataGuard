@@ -32,6 +32,22 @@ function Assert-ExitCode([string]$Name, [int]$Expected, [string[]]$CliArgs) {
   }
   Write-Host ("PASS " + $Name + " (exit " + $actual + ")")
 }
+function Assert-Version([string]$Expected) {
+  $previousPreference = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    $output = & moon run cmd/main -- --version 2>&1 | Out-String
+    $actual = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previousPreference
+  }
+  $actualOutput = $output.Trim()
+  if ($actual -ne 0 -or $actualOutput -ne $Expected) {
+    throw ("CLI version mismatch: expected exit 0 and '" + $Expected + "', got exit " + $actual + " and '" + $actualOutput + "'.")
+  }
+  Write-Host ("PASS CLI version (" + $actualOutput + ")")
+}
 try {
   $dataValid = Write-TestFile "valid.json" '[{"id":"a"}]'
   $dataInvalid = Write-TestFile "invalid.json" '[{"id":1}]'
@@ -40,6 +56,7 @@ try {
   $schemaInvalid = Write-TestFile "bad-schema.json" '{"fields":{},"unexpected":true}'
   $schemaMalformed = Write-TestFile "malformed-schema.json" '{"fields":'
 
+  Assert-Version "DataGuard version 0.2.0"
   Assert-ExitCode "valid data" 0 @("check", $dataValid, $schemaValid)
   Assert-ExitCode "invalid data" 1 @("check", $dataInvalid, $schemaValid)
   Assert-ExitCode "invalid schema structure" 2 @("check", $dataValid, $schemaInvalid)
