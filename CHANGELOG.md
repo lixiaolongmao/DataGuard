@@ -4,13 +4,41 @@
 
 ## [Unreleased]
 
-- CLI 新增明确退出码：校验通过为 `0`、存在无效记录为 `1`、参数或用法错误为 `2`。
-- CLI 参数错误和数据校验失败信息输出到标准错误流，报告内容仍输出到标准输出或指定文件。
-- CLI 文件读取、JSON/JSONL 解析和报告文件写入失败统一返回退出码 `3`。
-- 核心库新增严格 Schema 结构校验；无效 Schema 通过 `SchemaError` 明确报告，CLI 返回退出码 `2`。
-- JSON/JSONL 输入支持忽略文件开头的 UTF-8 BOM。
-- JSONL 校验问题使用原文件物理行号，空行不再导致行号偏移。
-- `min_length` / `max_length` 按 Unicode 码点计数；保留原解析与校验 API，并新增带源行号的 API。
+暂无已确认的未发布变更。
+
+## [0.2.0] - 2026-12-30
+
+### 新增
+
+- 新增严格 Schema 结构校验；校验根节点、`fields`、字段规则、属性和值类型、约束范围及 `unique_by` 引用。
+- 新增 `SchemaError::InvalidSchema(path, code, message)`，无效 Schema 在核心 API 中明确抛错；CLI 对 Schema 结构错误返回退出码 `2`。
+- 新增 `parse_records_with_line_numbers` 与 `validate_with_line_numbers`，使调用方能够保留并使用源文件行号。
+- 新增核心回归测试，覆盖字符串长度边界、显式 `null` 与缺失字段、可选 `unique_by`、混合类型 `enum` 和空数据集。
+- 新增 Windows PowerShell CLI 集成测试脚本 `scripts/test-cli.ps1`，覆盖四类退出码的关键场景。
+
+### 变更
+
+- CLI 退出码统一为：成功 `0`、数据校验失败 `1`、命令用法或 Schema 结构错误 `2`、文件 I/O 或 JSON/JSONL 语法解析错误 `3`。
+- CLI 文件读取、数据/Schema JSON 解析及报告写入错误现在会输出稳定的错误提示到标准错误流，并返回退出码 `3`。
+- JSON、JSONL 和 Schema JSON 输入支持忽略文件开头的 UTF-8 BOM。
+- JSONL 报告使用原文件物理行号；空行不会造成后续记录行号偏移。
+- `min_length` / `max_length` 改为按 Unicode 码点计数；补充平面字符（例如 emoji）计为一个码点。
+- 保留原有 `parse_records` 与 `validate` API，并增加带行号 API，避免要求既有调用方立即迁移。
+- CLI 参数错误和数据校验失败提示输出到标准错误流；报告仍输出到标准输出或指定文件。
+
+### 兼容性说明
+
+- Schema 校验变得更严格：此前可能被静默忽略的未知属性、错误类型或冲突规则现在会被拒绝。
+- `validate(records, schema)` 现在可能抛出 `SchemaError`；调用方应处理该错误。
+- 字符串长度按 Unicode 码点而非 UTF-16 代码单元计数；该定义也不等同于用户感知字素簇数量。
+- JSONL 仍按行解析，每个非空行必须是一个完整 JSON 值；本版本没有实现流式处理。
+
+### 验证
+
+- `moon check`：通过。
+- `moon test`：20 passed，0 failed。
+- `moon build --target native`：成功。
+- `scripts/test-cli.ps1`：8 个 CLI 场景全部通过，覆盖退出码 `0`、`1`、`2`、`3`；脚本已在 Windows PowerShell 5.1 环境验证。
 
 ## [0.1.0] - 初始版本
 
